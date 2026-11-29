@@ -43,6 +43,10 @@ if not torch.cuda.is_available():
     raise RuntimeError("Kaggle did not allocate a CUDA GPU; refusing CPU fallback.")
 print("GPU:", torch.cuda.get_device_name(0), flush=True)
 print("CUDA:", torch.version.cuda, flush=True)
+# Force a real CUDA kernel launch before downloading multi-gigabyte checkpoints.
+probe = torch.randn((256, 256), device="cuda")
+_ = probe @ probe
+torch.cuda.synchronize()
 
 run([sys.executable, "-m", "pip", "install", "--upgrade", "huggingface_hub"])
 run(["git", "clone", "--depth", "1", "https://github.com/HeartMuLa/heartlib.git", "/kaggle/temp/heartlib"])
