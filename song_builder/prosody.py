@@ -28,9 +28,9 @@ def _beat_strength(beat: float, time_signature: str = "4/4") -> str:
         group = 1.5
         if abs((phase / group) - round(phase / group)) < 0.08:
             return "compound_group_beat"
-    elif time_signature == "3/4" and abs(phase - 1.5) < 0.08:
-        return "secondary_strong_beat"
-    elif time_signature == "4/4" and abs(phase - 2.0) < 0.08:
+    elif (time_signature == "3/4" and abs(phase - 1.5) < 0.08) or (
+        time_signature == "4/4" and abs(phase - 2.0) < 0.08
+    ):
         return "secondary_strong_beat"
     if abs(phase - round(phase)) < 0.08:
         return "quarter_beat"
