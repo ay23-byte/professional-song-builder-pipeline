@@ -88,3 +88,29 @@ be introduced as a workaround.
 GitHub Actions stores the `song-builder-output` artifact for 14 days. Download
 it from the completed workflow run page. The workflow does not publish or upload
 songs anywhere else.
+
+
+## Qualify a renderer before using it for full songs
+
+Use **Actions → Qualify Singing Renderer → Run workflow** after configuring the
+`SONG_BUILDER_SINGING_RENDERER` repository secret. Select either the English or
+Hindi/Hinglish fixture. The workflow:
+
+1. Checks that the renderer command is configured.
+2. Builds a 60-second vocal fixture using the existing project arrangement and lyric inputs.
+3. Invokes the configured renderer through the no-shell adapter.
+4. Rechecks the preserved `vocal.wav` and verifies the build metadata.
+5. Uploads the brief, manifest, renderer output, vocal stem, and metadata as a 14-day artifact.
+
+A successful run proves only that the configured command executed and returned a valid,
+non-silent WAV in the required format. The adapter explicitly keeps
+`singing_content_verified: false`: audio format and signal checks cannot distinguish singing
+from speech, noise, or a tone. Listen to the artifact and evaluate melody, lyric intelligibility,
+pronunciation, timing, artifacts, and mixed-language transitions before approving that engine
+for the selected language.
+
+**Runner constraint:** this workflow uses standard GitHub-hosted `ubuntu-latest` CPU resources.
+It does not install a model, download voicebanks, create a GPU, or access software on your
+personal computer. The renderer executable, dependencies, model weights, and voice/language
+assets must already be available on that runner. A command that only exists on your Windows PC
+will not work here. The workflow is a qualification gate, not a bundled singing engine.
