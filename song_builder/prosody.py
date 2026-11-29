@@ -20,14 +20,14 @@ def _beat_strength(beat: float) -> str:
 def analyze_prosody(alignment: dict) -> dict:
     """Score phrase placement and emit transparent, non-destructive diagnostics."""
     if not isinstance(alignment, dict) or not isinstance(alignment.get("lines"), list):
-        raise ValueError("alignment must contain a lines list")
+        raise TypeError("alignment must contain a lines list")
     lines = []
     warnings = []
     all_assignments = []
     for line in alignment["lines"]:
         assignments = line.get("assignments", [])
         if not isinstance(assignments, list):
-            raise ValueError("each alignment line must contain assignments")
+            raise TypeError("each alignment line must contain assignments")
         reviewed = []
         for item in assignments:
             beat = float(item["beat"])
