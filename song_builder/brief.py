@@ -64,7 +64,7 @@ class SongBrief:
         if not isinstance(self.bpm, int) or isinstance(self.bpm, bool) or not 50 <= self.bpm <= 200:
             raise ValueError("bpm must be an integer between 50 and 200")
         if not isinstance(self.duration_seconds, int) or isinstance(self.duration_seconds, bool):
-            raise ValueError("duration_seconds must be an integer")
+            raise TypeError("duration_seconds must be an integer")
         if not 60 <= self.duration_seconds <= 600:
             raise ValueError("duration must be 60..600 seconds (1..10 minutes)")
         if self.key not in {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}:
@@ -78,6 +78,7 @@ class SongBrief:
                 raise ValueError(f"invalid BCP-47 language tag: {tag!r}")
         if self.song_type in {"vocal", "both"} and self.lyrics_mode == "instrumental":
             raise ValueError("vocal and both song types cannot use lyrics_mode=instrumental")
+
 
 def load_brief(path):
     data = json.loads(Path(path).read_text(encoding="utf-8"))
