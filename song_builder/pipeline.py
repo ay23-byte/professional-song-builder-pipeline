@@ -29,7 +29,7 @@ def build_song(brief, output, vocal_wav=None):
         arrangement, out / "instrumental.wav", midi_path=out / "arrangement.mid"
     )
     (out / "lyrics.txt").write_text(
-        brief.lyrics if brief.lyrics else "[Instrumental]\\nNo lyrics supplied.\\n",
+        brief.lyrics if brief.lyrics else "[Instrumental]\nNo lyrics supplied.\n",
         encoding="utf-8",
     )
 
