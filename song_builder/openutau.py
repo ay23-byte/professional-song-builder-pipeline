@@ -2,32 +2,22 @@
 
 This module creates an editable singing score. It does not synthesize or claim to render vocals.
 """
-import re
 from pathlib import Path
 
 from ruamel.yaml import YAML
 
 from .brief import SongBrief
 from .composition import make_arrangement, meter_quarter_beats
+from .lyrics import parse_lyric_entries
 
 TICKS_PER_BEAT = 480
 USTX_VERSION = "0.9"
 
 
-def _lyrics_as_entries(lyrics, alignment="word"):
-    """Parse supplied lyrics into phonemizer entries or explicit note-aligned entries."""
-    without_headers = re.sub(r"(?m)^\s*\[[^\]]+\]\s*$", " ", lyrics)
-    if alignment == "note":
-        if "|" not in without_headers:
-            raise ValueError(
-                "lyric_alignment='note' requires '|' separators between note entries; "
-                "use '+' as an explicit sustained-syllable entry."
-            )
-        entries = [entry.strip() for entry in without_headers.split("|")]
-        if any(not entry for entry in entries):
-            raise ValueError("note-aligned lyrics contain an empty entry; remove repeated or trailing '|' separators.")
-        return entries
-    return re.findall(r"[^\s]+", without_headers)
+def _lyrics_as_entries(lyrics, alignment="word", languages=("en",)):
+    """Return clean lyric entries with inline language markers removed."""
+    parsed = parse_lyric_entries(lyrics, alignment, languages)
+    return [entry["text"] for entry in parsed["entries"]]
 
 
 def make_ustx_project(brief: SongBrief, singer_id: str, phonemizer: str):
@@ -41,7 +31,7 @@ def make_ustx_project(brief: SongBrief, singer_id: str, phonemizer: str):
         raise ValueError("phonemizer is required; choose a phonemizer installed in OpenUtau.")
     if not brief.lyrics.strip():
         raise ValueError("Real singing requires supplied lyrics; no narration or placeholder lyrics are generated.")
-    entries = _lyrics_as_entries(brief.lyrics, brief.lyric_alignment)
+    entries = _lyrics_as_entries(brief.lyrics, brief.lyric_alignment, brief.effective_languages)
     if not entries:
         raise ValueError("No lyric entries found after removing section labels.")
 
