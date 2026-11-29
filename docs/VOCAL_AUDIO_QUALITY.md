@@ -13,7 +13,7 @@ The command is offline and does not modify the WAV. It requires uncompressed PCM
 
 - `possible_digital_clipping`: more than 0.1% of samples approach full-scale digital limits.
 - `significant_dc_offset`: a channel's mean offset exceeds 0.02 full scale.
-- `long_leading_silence` / `long_trailing_silence`: more than 0.5 seconds below -60 dBFS at the start/end.
+- `long_leading_silence` / `long_trailing_silence`: at least 0.5 seconds below -60 dBFS at the start/end.
 - `mostly_silent_windows`: more than 80% of 20 ms windows are below -60 dBFS.
 - `vocal_duration_differs_from_arrangement`: duration differs by more than one second from the optional expected duration.
 
