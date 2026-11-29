@@ -9,8 +9,10 @@ from pathlib import Path
 def _default_openutau_paths() -> list[Path]:
     candidates: list[Path] = []
     if platform.system() == "Windows":
+        local_app_data = os.environ.get("LOCALAPPDATA")
+        if local_app_data:
+            candidates.append(Path(local_app_data) / "Programs" / "OpenUtau" / "OpenUtau.exe")
         candidates.extend([
-            Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "OpenUtau" / "OpenUtau.exe",
             Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "OpenUtau" / "OpenUtau.exe",
             Path.home() / "Documents" / "OpenUtau" / "OpenUtau.exe",
         ])
