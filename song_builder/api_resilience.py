@@ -1,3 +1,4 @@
+# ruff: noqa: I001
 """Bounded retries for transient free-tier AI provider outages."""
 
 import time
