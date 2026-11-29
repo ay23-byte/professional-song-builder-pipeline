@@ -137,7 +137,7 @@ def validate_generated_lyrics(payload: dict, brief: SongBrief) -> dict:
 
 REMOTE_DEFAULT_MODELS = {
     "gemini": "gemini-2.5-flash",
-    "groq": "llama-3.3-70b-versatile",
+    "groq": "openai/gpt-oss-20b",
 }
 
 
@@ -241,7 +241,7 @@ def generate_lyrics(
         result = _remote_lyrics(brief, provider, model, timeout)
         target = Path(output)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(result["lyrics"] + "\\n", encoding="utf-8")
+        target.write_text(result["lyrics"] + "\n", encoding="utf-8")
         report_path = target.with_suffix(target.suffix + ".json")
         report_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
         result["output_file"] = str(target)
