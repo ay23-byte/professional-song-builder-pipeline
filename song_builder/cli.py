@@ -1,5 +1,8 @@
 """Command-line entry point."""
-import argparse, json, shutil
+import argparse
+import json
+import shutil
+
 from .brief import load_brief
 from .pipeline import build_song
 
