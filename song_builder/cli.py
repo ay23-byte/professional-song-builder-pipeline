@@ -28,6 +28,7 @@ def main():
         print(json.dumps({
             "python": "ok",
             "ffmpeg": shutil.which("ffmpeg") or "optional/not found",
+            "loudness_mastering": "two-pass EBU R128 available" if shutil.which("ffmpeg") else "bypassed (FFmpeg not found)",
             "openutau_project_export": "available (OpenUtau app and licensed voicebank are separate installs)",
         }, indent=2))
     elif args.command == "validate":
