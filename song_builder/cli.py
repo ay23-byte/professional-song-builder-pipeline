@@ -4,8 +4,8 @@ import json
 import shutil
 
 from .brief import load_brief
+from .lyric_alignment import save_lyric_alignment
 from .lyrics_generation import generate_lyrics
-from .lyric_alignment import align_lyrics_to_melody, save_lyric_alignment
 from .music_director import direct_music_style
 from .music_research import analyze_music_trends
 from .openutau import export_ustx
