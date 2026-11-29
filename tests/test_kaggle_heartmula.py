@@ -56,3 +56,54 @@ def test_remote_report_does_not_claim_pronunciation_verified() -> None:
     source = make_remote_script("A sufficiently long lyric line for testing.", "pop", 120_000)
     assert '"singing_content_verified": False' in source
     assert '"language_pronunciation_verified": False' in source
+
+
+
+def test_kaggle_api_token_is_accepted_and_authentication_is_preflighted(monkeypatch) -> None:
+    calls = []
+    monkeypatch.setenv("KAGGLE_API_TOKEN", "test-token")
+    monkeypatch.delenv("KAGGLE_KEY", raising=False)
+    monkeypatch.setattr(_MODULE, "run", lambda command, **kwargs: calls.append(command) or "ok")
+
+    _MODULE.validate_kaggle_credentials("test-user")
+
+    assert calls == [["kaggle", "kernels", "list", "--mine", "--page-size", "1"]]
+
+
+def test_legacy_kaggle_key_is_still_supported(monkeypatch) -> None:
+    calls = []
+    monkeypatch.delenv("KAGGLE_API_TOKEN", raising=False)
+    monkeypatch.setenv("KAGGLE_KEY", "legacy-key")
+    monkeypatch.setattr(_MODULE, "run", lambda command, **kwargs: calls.append(command) or "ok")
+
+    _MODULE.validate_kaggle_credentials("test-user")
+
+    assert len(calls) == 1
+
+
+def test_kaggle_auth_preflight_fails_with_actionable_message(monkeypatch) -> None:
+    monkeypatch.setenv("KAGGLE_API_TOKEN", "invalid-token")
+    monkeypatch.delenv("KAGGLE_KEY", raising=False)
+    monkeypatch.setattr(
+        _MODULE,
+        "run",
+        lambda command, **kwargs: (_ for _ in ()).throw(RuntimeError("401 unauthorized")),
+    )
+
+    try:
+        _MODULE.validate_kaggle_credentials("test-user")
+    except RuntimeError as exc:
+        assert "KAGGLE_API_TOKEN" in str(exc)
+        assert "token value is never printed" in str(exc)
+    else:
+        raise AssertionError("Invalid Kaggle credentials must fail the preflight")
+
+
+def test_kaggle_username_is_required_even_with_api_token(monkeypatch) -> None:
+    monkeypatch.setenv("KAGGLE_API_TOKEN", "test-token")
+    try:
+        _MODULE.validate_kaggle_credentials("")
+    except RuntimeError as exc:
+        assert "KAGGLE_USERNAME is required" in str(exc)
+    else:
+        raise AssertionError("Kernel owner username must be required")
