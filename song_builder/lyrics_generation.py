@@ -12,8 +12,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from .brief import SongBrief
 from .api_resilience import is_transient_provider_error, open_url_with_retry
+from .brief import SongBrief
 from .lyrics import parse_lyric_entries
 
 DEFAULT_BASE_URL = "http://127.0.0.1:11434"
