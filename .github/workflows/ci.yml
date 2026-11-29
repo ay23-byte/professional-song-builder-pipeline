@@ -19,8 +19,19 @@ jobs:
       - run: ruff check song_builder tests
       - run: pytest
       - run: song-builder build --brief examples/song_brief.json --output output/smoke
+      - name: Capture singing runtime inventory
+        run: |
+          mkdir -p output/runtime-audit
+          song-builder singing-runtime-audit > output/runtime-audit/singing-runtime-audit.json
+          cat output/runtime-audit/singing-runtime-audit.json
       - uses: actions/upload-artifact@v4
         with:
           name: song-builder-smoke-output
           path: output/smoke/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: singing-runtime-audit
+          path: output/runtime-audit/singing-runtime-audit.json
+          if-no-files-found: error
+          retention-days: 14
