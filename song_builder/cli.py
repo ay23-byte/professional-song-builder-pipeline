@@ -5,8 +5,8 @@ import shutil
 
 from .brief import load_brief
 from .lyrics_generation import generate_lyrics
-from .music_research import analyze_music_trends
 from .music_director import direct_music_style
+from .music_research import analyze_music_trends
 from .openutau import export_ustx
 from .openutau_bundle import prepare_openutau_bundle
 from .openutau_preflight import inspect_openutau_installation
