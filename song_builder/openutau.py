@@ -170,7 +170,9 @@ def export_ustx(
         "project": str(target),
         "tracks": len(project["tracks"]),
         "languages": [track["track_name"].removeprefix("Lead Vocal (").removesuffix(")") for track in project["tracks"]],
-        "lyrics_tokens": parse_lyric_entries(\n            brief.lyrics, brief.lyric_alignment, brief.effective_languages\n        )["entry_count"],
+        "lyrics_tokens": parse_lyric_entries(
+            brief.lyrics, brief.lyric_alignment, brief.effective_languages
+        )["entry_count"],
         "lyric_language_counts": parse_lyric_entries(
             brief.lyrics, brief.lyric_alignment, brief.effective_languages
         )["language_counts"],
