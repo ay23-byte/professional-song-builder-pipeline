@@ -3,8 +3,8 @@
 This checks score/lyric readiness only. It does not synthesize or render singing.
 """
 from .composition import make_arrangement
-from .openutau import _lyrics_as_entries
 from .lyrics import parse_lyric_entries
+from .openutau import _lyrics_as_entries
 
 
 def inspect_vocal_readiness(brief):
@@ -17,8 +17,10 @@ def inspect_vocal_readiness(brief):
     melody_notes = len(arrangement["tracks"]["lead"])
     warnings = []
     blockers = []
+    lyric_analysis = {"language_counts": {}}
     try:
-        lyric_analysis = parse_lyric_entries(brief.lyrics, brief.lyric_alignment, brief.effective_languages)\n        lyric_entries = [entry["text"] for entry in lyric_analysis["entries"]]
+        lyric_analysis = parse_lyric_entries(brief.lyrics, brief.lyric_alignment, brief.effective_languages)
+        lyric_entries = [entry["text"] for entry in lyric_analysis["entries"]]
     except ValueError as error:
         lyric_entries = []
         blockers.append(str(error))
@@ -62,7 +64,8 @@ def inspect_vocal_readiness(brief):
         "time_signature": brief.time_signature,
         "duration_seconds": arrangement["duration_seconds"],
         "melody_note_count": melody_notes,
-        "lyric_token_count": len(lyric_entries),\n        "lyric_language_counts": lyric_analysis["language_counts"],
+        "lyric_token_count": len(lyric_entries),
+        "lyric_language_counts": lyric_analysis["language_counts"],
         "unassigned_melody_notes": max(0, melody_notes - len(lyric_entries)),
         "blockers": blockers,
         "warnings": warnings,
