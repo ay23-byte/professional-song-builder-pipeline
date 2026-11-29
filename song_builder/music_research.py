@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .brief import SongBrief
+from .api_resilience import is_transient_provider_error, open_url_with_retry
 
 CHART_URL = "https://rss.applemarketingtools.com/api/v2/{country}/music/most-played/{limit}/songs.json"
 DEFAULT_MODELS = {"gemini": "gemini-3.8-flash", "groq": "openai/gpt-oss-20b"}
@@ -32,7 +33,7 @@ def fetch_chart(country: str = "in", limit: int = 25, timeout: int = 30) -> list
     url = CHART_URL.format(country=country, limit=limit)
     request = urllib.request.Request(url, headers={"User-Agent": "SongBuilder/0.1"})
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with open_url_with_retry(request, timeout, provider, "analysis") as response:
             payload = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         raise RuntimeError(f"Apple Music chart returned HTTP {error.code}") from None
@@ -194,10 +195,21 @@ def analyze_music_trends(
         # the AI continue from the user's brief without claiming trend evidence.
         tracks = []
         chart_error = str(error)
+    auto_requested = provider == "auto"
     selected_model = model or DEFAULT_MODELS[provider]
-    analysis = _parse_analysis(_request_analysis(
-        provider, selected_model, _analysis_prompt(brief, tracks, reference_notes), timeout
-    ))
+    prompt = _analysis_prompt(brief, tracks, reference_notes)
+    try:
+        content = _request_analysis(provider, selected_model, prompt, timeout)
+    except RuntimeError as error:
+        if not (
+            auto_requested and provider == "gemini"
+            and os.getenv("GROQ_API_KEY") and is_transient_provider_error(error)
+        ):
+            raise
+        provider = "groq"
+        selected_model = DEFAULT_MODELS[provider]
+        content = _request_analysis(provider, selected_model, prompt, timeout)
+    analysis = _parse_analysis(content)
     report = {
         "schema_version": 1,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
