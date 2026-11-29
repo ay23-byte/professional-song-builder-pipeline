@@ -200,7 +200,7 @@ def _research_report():
 
 
 def test_load_research_context_uses_aggregate_findings_not_reference_track_names(tmp_path):
-    from song_builder.lyrics_generation import load_research_context, _prompt_for
+    from song_builder.lyrics_generation import _prompt_for, load_research_context
 
     path = tmp_path / "music_research_report.json"
     path.write_text(json.dumps(_research_report()), encoding="utf-8")
