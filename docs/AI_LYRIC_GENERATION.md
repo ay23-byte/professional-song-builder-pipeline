@@ -1,8 +1,9 @@
 # Local AI lyric generation
 
-Song Builder can generate original structured lyrics through a locally running
-[Ollama](https://ollama.com/) server. The integration uses Python's standard
-library HTTP client and adds no paid API dependency. No cloud fallback is used.
+Song Builder can generate original structured lyrics through a local
+[Ollama](https://ollama.com/) server or the optional Gemini and Groq APIs. All
+providers use Python's standard library HTTP client; no paid API dependency is
+required. Provider selection is explicit or automatic based on configured keys.
 
 ## Install and start a local model
 
