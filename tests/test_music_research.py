@@ -144,3 +144,25 @@ def test_auto_provider_falls_back_to_groq_after_gemini_503(brief, tmp_path, monk
     assert calls == ["gemini", "groq"]
     assert result["provider"] == "groq"
     assert result["model"] == "openai/gpt-oss-20b"
+
+
+
+def test_auto_provider_recovers_primary_after_secondary_403(brief, tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
+    monkeypatch.setenv("GROQ_API_KEY", "groq-test")
+    monkeypatch.setattr("song_builder.music_research.fetch_chart", lambda *args, **kwargs: [])
+    calls = []
+
+    def fake_analysis(provider, model, prompt, timeout):
+        calls.append(provider)
+        if len(calls) == 1:
+            raise RuntimeError("gemini analysis API returned HTTP 503: overloaded")
+        if len(calls) == 2:
+            raise RuntimeError("groq analysis API returned HTTP 403: error code: 1010")
+        return json.dumps(_analysis())
+
+    monkeypatch.setattr("song_builder.music_research._request_analysis", fake_analysis)
+    result = analyze_music_trends(brief, tmp_path / "recovered.json", provider="auto")
+    assert calls == ["gemini", "groq", "gemini"]
+    assert result["provider"] == "gemini"
+    assert result["model"] == "gemini-3.8-flash"

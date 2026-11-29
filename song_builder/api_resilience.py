@@ -1,6 +1,7 @@
 # ruff: noqa: I001
 """Bounded retries for transient free-tier AI provider outages."""
 
+import os
 import time
 import urllib.error
 import urllib.request
@@ -51,3 +52,31 @@ def open_url_with_retry(
                 ) from None
         time.sleep(min(2 ** (attempt + 1), 8))
     raise RuntimeError(f"{provider} {operation} API failed after {attempts} attempts")
+
+
+
+def call_with_auto_fallback(primary: str, auto_requested: bool, operation):
+    """Try the preferred provider, its configured peer, then retry the preferred one.
+
+    The final retry matters when the secondary provider is blocked at the network edge
+    (for example Groq HTTP 403/Cloudflare 1010) while the primary had a transient outage.
+    Explicit provider selections never switch providers.
+    """
+    if not auto_requested:
+        return primary, operation(primary)
+
+    alternate = "groq" if primary == "gemini" else "gemini"
+    candidates = [primary]
+    if os.getenv("GROQ_API_KEY" if alternate == "groq" else "GEMINI_API_KEY"):
+        candidates.extend([alternate, primary])
+
+    failures = []
+    for candidate in candidates:
+        try:
+            return candidate, operation(candidate)
+        except RuntimeError as error:
+            failures.append(f"{candidate}: {error}")
+
+    raise RuntimeError(
+        "All configured AI providers failed in auto mode. " + " | ".join(failures)
+    )
