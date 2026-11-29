@@ -25,7 +25,7 @@ def test_inventories_voicebank_markers_without_claiming_language_support(tmp_pat
 
     assert report["openutau"]["found"] is True
     assert report["summary"]["singer_count"] == 1
-    assert report["summary"]["diffsinger_marker_detected"] is True
+    assert report["summary"]["diffsinger_voicebank_marker_detected"] is True
     assert report["singers"][0]["language_support"].startswith("unknown")
     assert report["summary"]["ready_to_render"] is False
 
