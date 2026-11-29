@@ -170,12 +170,16 @@ def load_research_context(report_path: str | Path) -> dict:
         ):
             raise ValueError(f"research report {key} must be a list of non-empty strings")
     tracks = report.get("tracks")
-    if not isinstance(tracks, list) or not tracks:
+    chart_unavailable = report.get("chart_status") == "unavailable_fallback"
+    if not isinstance(tracks, list) or (not tracks and not chart_unavailable):
         raise ValueError("research report must include a non-empty tracks list")
     # Do not forward artist/song names or raw chart entries into the lyric prompt.
     # Only the evidence-aware aggregate analysis is used as creative guidance.
+    source = report.get("source")
+    if source is None and chart_unavailable:
+        source = "unavailable_chart_fallback"
     return {
-        "source": str(report.get("source", "unspecified")),
+        "source": str(source if source is not None else "unspecified"),
         "country": str(report.get("country", "")),
         "generated_at_utc": str(report.get("generated_at_utc", "")),
         "chart_entries_analyzed": len(tracks),
@@ -242,7 +246,7 @@ def _remote_lyrics(brief: SongBrief, provider: str, model: str | None, timeout: 
     request = urllib.request.Request(
         url,
         data=json.dumps(request_body).encode("utf-8"),
-        headers={**headers, "Content-Type": "application/json"},
+        headers={**headers, "Content-Type": "application/json", "User-Agent": "SongBuilder/0.1"},
         method="POST",
     )
     try:

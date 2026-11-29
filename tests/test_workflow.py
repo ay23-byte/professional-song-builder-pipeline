@@ -117,3 +117,101 @@ def test_singer_profile_requires_registry(monkeypatch, tmp_path):
     brief_path = _mock_stages(monkeypatch, tmp_path)
     with pytest.raises(ValueError, match="requires singer_registry"):
         create_song(brief_path, tmp_path / "out", singer_profile="my-singer")
+
+
+def test_create_song_end_to_end_with_http_level_auto_provider_and_chart_fallback(
+    monkeypatch, tmp_path
+):
+    brief_path = tmp_path / "song_brief.json"
+    brief_path.write_text(json.dumps({
+        "title": "Nayi Udaan",
+        "theme": "A fresh start after difficult times",
+        "genre": "indian-fusion",
+        "mood": "hopeful",
+        "language": "multilingual",
+        "languages": ["hi", "en", "hi-Latn"],
+        "code_switching": True,
+        "bpm": 96,
+        "duration_seconds": 180,
+        "key": "C",
+        "song_type": "vocal",
+        "lyrics_mode": "generate",
+        "lyrics": "",
+        "vocal_style": "natural",
+        "time_signature": "4/4",
+        "lyric_alignment": "word",
+    }), encoding="utf-8")
+
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
+    monkeypatch.setenv("GROQ_API_KEY", "groq-test")
+
+    research_json = {
+        "trend_summary": "Chart endpoint unavailable; recommendations rely on the brief.",
+        "common_patterns": ["No chart metadata analyzed."],
+        "lyric_storytelling_patterns": ["Insufficient lyric evidence."],
+        "arrangement_patterns": ["Dynamic build is a genre-level hypothesis."],
+        "recommended_direction": ["Combine intimate verses with an uplifting multilingual chorus."],
+        "originality_guardrails": ["Avoid referencing existing songs or artists."],
+        "confidence_limitations": ["No public chart snapshot was available."],
+    }
+    direction_json = {
+        "genre": "indian-fusion",
+        "mood": "hopeful",
+        "bpm": 102,
+        "key": "D",
+        "time_signature": "4/4",
+        "arrangement_concept": ["gentle acoustic intro", "soaring multilingual chorus"],
+        "creative_rationale": "Warm hopeful progression fits the fresh-start theme.",
+    }
+    lyrics_json = {
+        "title": "Nayi Udaan",
+        "language_plan": ["hi", "en", "hi-Latn"],
+        "sections": [
+            {"name": "Verse 1", "lyrics": "{hi}अंधेरों के बाद नई सुबह आई"},
+            {"name": "Chorus", "lyrics": "{hi}नई उड़ान है {en}we rise into the sky"},
+            {"name": "Verse 2", "lyrics": "{hi-Latn}har kadam pe ab hausla hai naya"},
+            {"name": "Final Chorus", "lyrics": "{hi}नई उड़ान है {en}we rise into the sky"},
+        ],
+    }
+    seen_urls = []
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self._payload, ensure_ascii=False).encode("utf-8")
+
+    def fake_urlopen(request, timeout=None):
+        url = request.full_url
+        seen_urls.append(url)
+        if "applemarketingtools.com" in url:
+            raise TimeoutError("chart timed out")
+        body = json.loads(request.data.decode("utf-8"))
+        prompt_text = json.dumps(body)
+        if "arrangement_concept" in prompt_text:
+            payload = direction_json
+        elif "language_plan" in prompt_text:
+            payload = lyrics_json
+        else:
+            payload = research_json
+        return FakeResponse({
+            "candidates": [{"content": {"parts": [{"text": json.dumps(payload, ensure_ascii=False)}]}}]
+        })
+
+    monkeypatch.setattr("song_builder.api_resilience.time.sleep", lambda *_: None)
+    monkeypatch.setattr("song_builder.api_resilience.urllib.request.urlopen", fake_urlopen)
+    out = tmp_path / "song"
+    result = create_song(brief_path, out, provider="auto", model=None, timeout=30)
+    assert result["workflow_status"] == "lyrics_and_arrangement_ready_singing_renderer_required"
+    assert all("/models/None:" not in url for url in seen_urls)
+    assert (out / "directed_brief.json").is_file()
+    assert (out / "lyrics.txt").is_file()
+    assert (out / "workflow_report.json").is_file()
+

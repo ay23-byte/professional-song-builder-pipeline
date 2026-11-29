@@ -224,6 +224,28 @@ def test_load_research_context_rejects_invalid_schema(tmp_path):
         load_research_context(path)
 
 
+def test_load_research_context_accepts_unavailable_chart_fallback_only(tmp_path):
+    from song_builder.lyrics_generation import load_research_context
+
+    fallback = {
+        **_research_report(),
+        "source": None,
+        "chart_status": "unavailable_fallback",
+        "tracks": [],
+    }
+    fallback_path = tmp_path / "fallback.json"
+    fallback_path.write_text(json.dumps(fallback), encoding="utf-8")
+    context = load_research_context(fallback_path)
+    assert context["chart_entries_analyzed"] == 0
+    assert context["source"] == "unavailable_chart_fallback"
+
+    empty_without_fallback = {**_research_report(), "tracks": []}
+    bad_path = tmp_path / "empty-tracks.json"
+    bad_path.write_text(json.dumps(empty_without_fallback), encoding="utf-8")
+    with pytest.raises(ValueError, match="non-empty tracks"):
+        load_research_context(bad_path)
+
+
 def test_generate_lyrics_records_research_provenance(monkeypatch, tmp_path):
     from song_builder import lyrics_generation
 

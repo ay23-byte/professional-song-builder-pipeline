@@ -123,3 +123,46 @@ def test_rejects_invalid_research_before_call(monkeypatch, tmp_path):
     )
     with pytest.raises(ValueError, match="schema_version 1"):
         direct_music_style(brief_path, report_path, tmp_path / "out")
+
+
+def test_director_default_model_none_uses_real_model_url_and_accepts_chart_fallback(
+    monkeypatch, tmp_path
+):
+    brief_path = tmp_path / "brief.json"
+    report_path = tmp_path / "research.json"
+    fallback_research = {
+        **_research(),
+        "source": None,
+        "chart_status": "unavailable_fallback",
+        "tracks": [],
+    }
+    brief_path.write_text(json.dumps(_brief()), encoding="utf-8")
+    report_path.write_text(json.dumps(fallback_research), encoding="utf-8")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    captured = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "candidates": [{"content": {"parts": [{"text": json.dumps(_direction())}]}}]
+            }).encode("utf-8")
+
+    def fake_urlopen(request, timeout=None):
+        captured["url"] = request.full_url
+        captured["headers"] = {k.lower(): v for k, v in request.header_items()}
+        return Response()
+
+    monkeypatch.setattr("song_builder.api_resilience.urllib.request.urlopen", fake_urlopen)
+    result = direct_music_style(brief_path, report_path, tmp_path / "out", provider="auto", model=None)
+    assert "/models/None:" not in captured["url"]
+    assert "/models/gemini-3.8-flash:generateContent" in captured["url"]
+    assert captured["headers"]["user-agent"] == "SongBuilder/0.1"
+    assert result["model"] == "gemini-3.8-flash"
+
