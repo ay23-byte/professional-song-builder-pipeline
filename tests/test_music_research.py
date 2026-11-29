@@ -122,3 +122,25 @@ def test_default_gemini_model_is_current_supported_model():
     from song_builder.music_research import DEFAULT_MODELS
 
     assert DEFAULT_MODELS["gemini"] == "gemini-3.8-flash"
+
+
+def test_auto_provider_falls_back_to_groq_after_gemini_503(brief, tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
+    monkeypatch.setenv("GROQ_API_KEY", "groq-test")
+    monkeypatch.setattr(
+        "song_builder.music_research.fetch_chart",
+        lambda *args, **kwargs: [],
+    )
+    calls = []
+
+    def fake_analysis(provider, model, prompt, timeout):
+        calls.append(provider)
+        if provider == "gemini":
+            raise RuntimeError("gemini analysis API returned HTTP 503: overloaded")
+        return json.dumps(_analysis())
+
+    monkeypatch.setattr("song_builder.music_research._request_analysis", fake_analysis)
+    result = analyze_music_trends(brief, tmp_path / "fallback.json", provider="auto")
+    assert calls == ["gemini", "groq"]
+    assert result["provider"] == "groq"
+    assert result["model"] == "openai/gpt-oss-20b"

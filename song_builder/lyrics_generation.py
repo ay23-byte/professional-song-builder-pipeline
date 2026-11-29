@@ -12,6 +12,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from .api_resilience import is_transient_provider_error, open_url_with_retry
 from .brief import SongBrief
 from .lyrics import parse_lyric_entries
 
@@ -245,7 +246,7 @@ def _remote_lyrics(brief: SongBrief, provider: str, model: str | None, timeout: 
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with open_url_with_retry(request, timeout, provider, "lyrics") as response:
             body = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", errors="replace")[:800]
@@ -292,6 +293,7 @@ def generate_lyrics(
     """Generate original lyrics with local Ollama or a supported cloud provider."""
     brief.validate()
     research_context = load_research_context(research_report) if research_report else None
+    auto_requested = provider == "auto"
     if provider == "auto":
         if os.getenv("GEMINI_API_KEY"):
             provider = "gemini"
@@ -306,7 +308,15 @@ def generate_lyrics(
     if timeout < 1:
         raise ValueError("timeout must be a positive number of seconds")
     if provider in {"gemini", "groq"}:
-        result = _remote_lyrics(brief, provider, model, timeout, research_context)
+        try:
+            result = _remote_lyrics(brief, provider, model, timeout, research_context)
+        except RuntimeError as error:
+            if not (
+                auto_requested and provider == "gemini"
+                and os.getenv("GROQ_API_KEY") and is_transient_provider_error(error)
+            ):
+                raise
+            result = _remote_lyrics(brief, "groq", None, timeout, research_context)
         target = Path(output)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(result["lyrics"] + "\n", encoding="utf-8")

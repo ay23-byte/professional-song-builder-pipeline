@@ -13,6 +13,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .api_resilience import is_transient_provider_error, open_url_with_retry
 from .brief import SongBrief
 
 CHART_URL = "https://rss.applemarketingtools.com/api/v2/{country}/music/most-played/{limit}/songs.json"
@@ -32,7 +33,7 @@ def fetch_chart(country: str = "in", limit: int = 25, timeout: int = 30) -> list
     url = CHART_URL.format(country=country, limit=limit)
     request = urllib.request.Request(url, headers={"User-Agent": "SongBuilder/0.1"})
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with open_url_with_retry(request, timeout, "Apple Music", "chart") as response:
             payload = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         raise RuntimeError(f"Apple Music chart returned HTTP {error.code}") from None
@@ -179,6 +180,7 @@ def analyze_music_trends(
 ) -> dict:
     """Fetch a public chart, compare metadata with AI, and save an auditable report."""
     brief.validate()
+    auto_requested = provider == "auto"
     if provider == "auto":
         provider = "gemini" if os.getenv("GEMINI_API_KEY") else "groq" if os.getenv("GROQ_API_KEY") else ""
     if provider not in {"gemini", "groq"}:
@@ -195,9 +197,19 @@ def analyze_music_trends(
         tracks = []
         chart_error = str(error)
     selected_model = model or DEFAULT_MODELS[provider]
-    analysis = _parse_analysis(_request_analysis(
-        provider, selected_model, _analysis_prompt(brief, tracks, reference_notes), timeout
-    ))
+    prompt = _analysis_prompt(brief, tracks, reference_notes)
+    try:
+        content = _request_analysis(provider, selected_model, prompt, timeout)
+    except RuntimeError as error:
+        if not (
+            auto_requested and provider == "gemini"
+            and os.getenv("GROQ_API_KEY") and is_transient_provider_error(error)
+        ):
+            raise
+        provider = "groq"
+        selected_model = DEFAULT_MODELS[provider]
+        content = _request_analysis(provider, selected_model, prompt, timeout)
+    analysis = _parse_analysis(content)
     report = {
         "schema_version": 1,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
