@@ -60,17 +60,6 @@ def test_unknown_lyric_alignment_is_rejected():
         SongBrief(title="Bad alignment", lyric_alignment="automatic").validate()
 
 
-# Automatic syllable-to-melody planning tests
-
-import json
-
-from song_builder.composition import make_arrangement
-from song_builder.lyric_alignment import (
-    align_lyrics_to_melody,
-    save_lyric_alignment,
-    syllabify_word,
-)
-
 
 def test_latin_syllabification_preserves_word_and_detects_vowel_groups():
     assert syllabify_word("dil", "hi-Latn") == ["dil"]
