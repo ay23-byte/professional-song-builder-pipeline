@@ -157,8 +157,21 @@ def test_cloud_provider_generates_validated_lyrics(provider, key_name, response_
         assert "generateContent" in captured["url"]
 
 
-def test_auto_provider_prefers_gemini_then_groq_then_local(monkeypatch):
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.delenv("GROQ_API_KEY", raising=False)
-    assert generate_lyrics.__defaults__[-1] == "local"
-    # Provider auto-selection is exercised through the public command in cloud tests.
+def test_auto_provider_prefers_gemini_when_both_keys_exist(monkeypatch, tmp_path):
+    from song_builder import lyrics_generation
+
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
+    monkeypatch.setenv("GROQ_API_KEY", "groq-test")
+    captured = {}
+
+    def fake_remote(brief, provider, model, timeout):
+        captured["provider"] = provider
+        return {"lyrics": "[Verse 1]\\nA complete lyric draft for this test with enough words",
+                "provider": provider}
+
+    monkeypatch.setattr(lyrics_generation, "_remote_lyrics", fake_remote)
+    result = generate_lyrics(
+        _brief(), tmp_path / "auto.txt", provider="auto",
+    )
+    assert captured["provider"] == "gemini"
+    assert result["provider"] == "gemini"
