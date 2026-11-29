@@ -204,7 +204,7 @@ def analyze_music_trends(
         return _request_analysis(candidate, candidate_model, prompt, timeout)
 
     provider, content = call_with_auto_fallback(initial_provider, auto_requested, request_analysis)
-    selected_model = model if provider == initial_provider else DEFAULT_MODELS[provider]
+    selected_model = model or DEFAULT_MODELS[provider]
     analysis = _parse_analysis(content)
     report = {
         "schema_version": 1,
