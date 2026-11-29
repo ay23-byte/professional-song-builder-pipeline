@@ -114,6 +114,104 @@ def singing_engine_report(brief: SongBrief | None = None, host_profile: dict | N
             ],
             "source": "https://github.com/multimodal-art-projection/YuE",
         },
+        {
+            "id": "tcsinger2",
+            "engine": "TCSinger 2",
+            "role": "multilingual zero-shot singing voice synthesis and style transfer",
+            "availability": "open-source implementation; requires prepared trained checkpoint and auxiliary assets",
+            "render_mode": "Python inference from processed manifest with phonemes, durations, F0, score and style metadata",
+            "hardware_requirement": "official quick start specifies PyTorch 2.1.0 with CUDA 12.1",
+            "host_fit": "not-a-verified-fit-without-cuda",
+            "language_support": "multilingual research model; exact Hindi/Hinglish checkpoint coverage must be verified",
+            "requested_language_fit": "unverified-for-Hindi-Hinglish",
+            "automatic_pipeline_ready": False,
+            "blockers": [
+                "Requires trained checkpoint, matching configuration, VAE, encoders, vocoder and prepared manifest; quick start does not supply a ready general checkpoint.",
+                "Official quick start specifies CUDA 12.1; no verified Intel Iris Xe or CPU path is documented.",
+                "Example inference is limited to eligible items up to 20 seconds; full-song rendering requires segmentation and stitching.",
+                "Hindi/Hinglish quality and exact language coverage have not been verified.",
+                "No generated audio has been tested and auditioned by this project."
+            ],
+            "source": "https://github.com/AaronZ345/TCSinger2"
+        },
+        {
+            "id": "yingmusic-singer-plus",
+            "engine": "YingMusic-Singer-Plus",
+            "role": "melody-guided singing voice editing and lyric replacement",
+            "availability": "open-source code with online demo; model weights/runtime and demo capacity are separate constraints",
+            "render_mode": "reference singing vocal + melody audio + replacement lyrics; 44.1 kHz stereo output",
+            "hardware_requirement": "published prebuilt environments target NVIDIA GPU; local CPU/Iris Xe fit is not established",
+            "host_fit": "not-a-verified-fit-without-cuda",
+            "language_support": [
+                "Chinese",
+                "English"
+            ],
+            "requested_language_fit": "unsupported-Hindi-Hinglish",
+            "automatic_pipeline_ready": False,
+            "blockers": [
+                "Requires an existing clean vocal melody reference, not just this project's MIDI and lyrics.",
+                "Published language support is Chinese and English; Hindi/Hinglish is not documented.",
+                "Published prebuilt environments target NVIDIA GPU; CPU/Iris Xe execution is not verified.",
+                "Public demo is not a guaranteed free, quota-stable production API.",
+                "No output has been generated and auditioned by this project."
+            ],
+            "source": "https://github.com/ASLP-lab/YingMusic-Singer-Plus"
+        },
+        {
+            "id": "techsinger",
+            "engine": "TechSinger",
+            "role": "technique-controllable multilingual singing voice synthesis",
+            "availability": "open-source research code and checkpoints; verify checkpoint availability and terms",
+            "render_mode": "research inference with prepared singing data and model assets",
+            "hardware_requirement": "project quick start expects NVIDIA GPU with CUDA and cuDNN",
+            "host_fit": "not-a-fit-without-cuda",
+            "language_support": "multilingual research model; exact Hindi/Hinglish coverage unverified",
+            "requested_language_fit": "unverified-for-Hindi-Hinglish",
+            "automatic_pipeline_ready": False,
+            "blockers": [
+                "Official quick start expects NVIDIA GPU, CUDA and cuDNN.",
+                "A project-compatible inference adapter and verified released checkpoint are not available in this repository.",
+                "Hindi/Hinglish phoneme inventory and pronunciation quality have not been verified.",
+                "No generated audio has been tested and auditioned by this project."
+            ],
+            "source": "https://github.com/gwx314/TechSinger"
+        },
+        {
+            "id": "freesvc",
+            "engine": "FreeSVC",
+            "role": "multilingual singing voice conversion (not text-to-singing synthesis)",
+            "availability": "open-source research implementation",
+            "render_mode": "converts an existing sung vocal recording to another voice; does not create performance from lyrics and MIDI alone",
+            "hardware_requirement": "PyTorch inference stack; target-host performance and accelerator compatibility require a real test",
+            "host_fit": "not-tested-on-current-host",
+            "language_support": "multilingual singing voice conversion research; Hindi-specific quality not established",
+            "requested_language_fit": "conversion-only-not-verified-for-Hindi",
+            "automatic_pipeline_ready": False,
+            "blockers": [
+                "Requires an already-sung source vocal; it cannot replace the missing singing synthesis stage.",
+                "Multilingual conversion claims do not prove Hindi/Hinglish synthesis or pronunciation.",
+                "No compatible source-vocal workflow, model setup or audio has been tested by this project."
+            ],
+            "source": "https://github.com/freds0/free-svc"
+        },
+        {
+            "id": "soulx-singer-svc",
+            "engine": "SoulX-Singer-SVC",
+            "role": "language-agnostic singing voice conversion (not text-to-singing synthesis)",
+            "availability": "released open-source inference code and models",
+            "render_mode": "converts an existing sung vocal recording while preserving melody, rhythm and lyric content",
+            "hardware_requirement": "CUDA-oriented model family; host execution must be verified",
+            "host_fit": "not-a-verified-fit-without-cuda",
+            "language_support": "language-agnostic conversion is claimed; this is not evidence of Hindi text-to-singing generation",
+            "requested_language_fit": "conversion-only-not-verified-for-Hindi-synthesis",
+            "automatic_pipeline_ready": False,
+            "blockers": [
+                "Requires a source singing performance; cannot generate a vocal from lyrics and MIDI alone.",
+                "Language-agnostic conversion does not establish Hindi/Hinglish phoneme generation or text-to-singing support.",
+                "No project integration or real audio test has been completed."
+            ],
+            "source": "https://github.com/Soul-AILab/SoulX-Singer"
+        }
     ]
     return {
         "requested_languages": languages,
@@ -121,11 +219,15 @@ def singing_engine_report(brief: SongBrief | None = None, host_profile: dict | N
         "automatic_singing_ready": False,
         "actual_audio_tested": False,
         "engines": engines,
+        "excluded_speech_generators": [{"id": "voxcpm2", "name": "VoxCPM2", "reason": "multilingual speech TTS, including Hindi, but not a score-conditioned singing synthesizer", "source": "https://github.com/OpenBMB/VoxCPM"}],
         "recommendation": (
-            "For a CPU-first Windows workflow, investigate OpenUtau + a licensed, "
-            "language-compatible DiffSinger voicebank first. Keep vocal rendering manual "
-            "until a real vocal WAV has been generated, checked, and auditioned. No candidate "
-            "is currently verified for automatic Hindi/Hinglish singing."
+            "For a CPU-first Windows workflow, OpenUtau + a licensed, language-compatible "
+            "DiffSinger voicebank remains the only documented CPU-first route in this review, "
+            "but Hindi/Hinglish and headless automation are unverified. YingMusic-Singer-Plus "
+            "is only a possible English manual experiment when a clean melody vocal reference "
+            "exists; its public demo is not a guaranteed production API. TCSinger 2 and TechSinger "
+            "are research/CUDA paths, while FreeSVC and SoulX-Singer-SVC only convert an existing "
+            "sung vocal. No candidate is verified for automatic Hindi/Hinglish singing."
         ),
         "verification_policy": (
             "Installed packages, detected accelerators, and non-silent WAV checks are not "
