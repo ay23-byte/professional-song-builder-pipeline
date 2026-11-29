@@ -4,6 +4,7 @@ import json
 import shutil
 
 from .brief import load_brief
+from .openutau import export_ustx
 from .pipeline import build_song
 
 
@@ -16,12 +17,29 @@ def main():
     build = sub.add_parser("build")
     build.add_argument("--brief", required=True)
     build.add_argument("--output", required=True)
+    export = sub.add_parser("export-openutau")
+    export.add_argument("--brief", required=True)
+    export.add_argument("--output", required=True)
+    export.add_argument("--singer-id", required=True)
+    export.add_argument("--phonemizer", required=True)
     args = parser.parse_args()
     if args.command == "doctor":
-        print(json.dumps({"python": "ok", "ffmpeg": shutil.which("ffmpeg") or "optional/not found", "gpu": "not required for CPU demo"}, indent=2))
+        print(json.dumps({
+            "python": "ok",
+            "ffmpeg": shutil.which("ffmpeg") or "optional/not found",
+            "openutau_project_export": "available (OpenUtau app and licensed voicebank are separate installs)",
+        }, indent=2))
     elif args.command == "validate":
         brief = load_brief(args.brief)
-        print(json.dumps({"valid": True, "title": brief.title, "song_type": brief.song_type, "languages": list(brief.effective_languages), "duration_seconds": brief.duration_seconds}, indent=2))
+        print(json.dumps({
+            "valid": True, "title": brief.title, "song_type": brief.song_type,
+            "languages": list(brief.effective_languages),
+            "duration_seconds": brief.duration_seconds,
+        }, indent=2))
+    elif args.command == "export-openutau":
+        print(json.dumps(export_ustx(
+            load_brief(args.brief), args.output, args.singer_id, args.phonemizer,
+        ), indent=2))
     else:
         print(json.dumps(build_song(load_brief(args.brief), args.output), indent=2))
 
