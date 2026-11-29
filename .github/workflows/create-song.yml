@@ -98,8 +98,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes ffmpeg
 
-      - name: Install Song Builder
-        run: python -m pip install .
+      - name: Install Song Builder and Kaggle CLI
+        run: |
+          python -m pip install .
+          python -m pip install --upgrade kaggle
 
       - name: Validate credentials and create song brief
         env:
@@ -186,7 +188,7 @@ jobs:
             echo "A singing renderer command is configured; invoking the renderer adapter."
             args+=(--singing-renderer "$SONG_BUILDER_SINGING_RENDERER")
           else
-            echo "No singing renderer command is configured; vocal jobs will prepare lyrics and score only."
+            echo "No legacy renderer hook is configured; the HeartMuLa Kaggle GPU render runs after lyrics are prepared."
           fi
           song-builder "${args[@]}" | tee output/create-song-result.json
 
