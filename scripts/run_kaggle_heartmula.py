@@ -96,14 +96,59 @@ Path("/kaggle/working/heartmula_render_report.json").write_text(
 print(json.dumps(report, ensure_ascii=False), flush=True)
 '''
 
-def run(command: list[str], *, check: bool = True) -> str:
-    result = subprocess.run(command, text=True, capture_output=True, check=False)
-    output = (result.stdout or "") + (result.stderr or "")
-    if check and result.returncode:
+def run(command: list[str], *, check: bool = True, timeout: int | None = None) -> str:
+    """Run a Kaggle CLI command while streaming logs into GitHub Actions.
+
+    The previous capture_output implementation hid all remote progress until a
+    multi-minute command exited, making model downloads look like a hung job.
+    """
+    print("+", " ".join(command), flush=True)
+    try:
+        process = subprocess.Popen(
+            command,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            bufsize=1,
+        )
+    except OSError as error:
+        raise RuntimeError(f"Could not start command {command[0]!r}: {error}") from error
+
+    lines: list[str] = []
+    try:
+        assert process.stdout is not None
+        for line in process.stdout:
+            print(line, end="", flush=True)
+            lines.append(line)
+            if sum(map(len, lines)) > 200_000:
+                lines = lines[-1000:]
+        return_code = process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+        tail = "".join(lines)[-12000:]
+        raise TimeoutError(
+            f"Command timed out after {timeout}s: {' '.join(command)}\\n{tail}"
+        ) from None
+
+    output = "".join(lines)
+    if check and return_code:
         raise RuntimeError(
-            f"Command failed ({result.returncode}): {' '.join(command)}\n{output[-12000:]}"
+            f"Command failed ({return_code}): {' '.join(command)}\\n{output[-12000:]}"
         )
     return output
+
+
+def parse_kernel_status(status_output: str) -> str:
+    """Extract Kaggle's terminal/current status instead of substring guessing."""
+    match = re.search(
+        r"KernelWorkerStatus\.([A-Z_]+)|status\s+['\"]([A-Z_]+)['\"]",
+        status_output,
+        flags=re.IGNORECASE,
+    )
+    if match:
+        return (match.group(1) or match.group(2)).upper()
+    return "UNKNOWN"
 
 
 def validate_kaggle_credentials(username: str) -> None:
@@ -296,10 +341,21 @@ def main() -> int:
         audio_files = list(remote_output.rglob("heartmula_song.mp3"))
         report_files = list(remote_output.rglob("heartmula_render_report.json"))
         if not audio_files:
-            raise RuntimeError("Kaggle completed but did not return heartmula_song.mp3.")
+            listing = sorted(str(path.relative_to(remote_output)) for path in remote_output.rglob("*") if path.is_file())
+            raise RuntimeError(
+                "Kaggle completed but did not return heartmula_song.mp3. "
+                f"Returned files: {listing[:100]}"
+            )
+        if not report_files:
+            raise RuntimeError(
+                "Kaggle returned audio but omitted heartmula_render_report.json; "
+                "refusing to mark the render stage complete."
+            )
         target_audio = output_dir / "heartmula_song.mp3"
         shutil.copy2(audio_files[0], target_audio)
-        report = json.loads(report_files[0].read_text(encoding="utf-8")) if report_files else {}
+        report = json.loads(report_files[0].read_text(encoding="utf-8"))
+        if target_audio.stat().st_size < 10_000:
+            raise RuntimeError("Downloaded HeartMuLa MP3 is unexpectedly small.")
         report.update({
             "provider": "Kaggle free GPU notebook",
             "kernel": kernel_id,
