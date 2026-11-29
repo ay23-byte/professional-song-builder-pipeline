@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "id": "my-multilingual-singer",
+      "name": "My selected multilingual voice setup",
+      "engine": "openutau-diffsinger",
+      "tracks": [
+        {
+          "language": "hi",
+          "singer_id": "YOUR_HINDI_SINGER_ID",
+          "phonemizer": "YOUR_HINDI_PHONEMIZER",
+          "voicebank_path": "C:/OpenUtau/Singers/YourHindiSinger"
+        },
+        {
+          "language": "en",
+          "singer_id": "YOUR_ENGLISH_SINGER_ID",
+          "phonemizer": "YOUR_ENGLISH_PHONEMIZER",
+          "voicebank_path": "C:/OpenUtau/Singers/YourEnglishSinger"
+        },
+        {
+          "language": "hi-Latn",
+          "singer_id": "YOUR_HINGLISH_SINGER_ID",
+          "phonemizer": "YOUR_HINGLISH_PHONEMIZER",
+          "voicebank_path": "C:/OpenUtau/Singers/YourHinglishSinger"
+        }
+      ],
+      "license_name": "Replace with the actual voicebank license",
+      "license_url": "",
+      "notes": "Replace all placeholder singer IDs, phonemizers, paths and license details. Confirm each language by rendering and auditioning a real sample."
+    }
+  ]
+}
