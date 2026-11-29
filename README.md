@@ -20,6 +20,23 @@ python -m song_builder.cli doctor
 python -m song_builder.cli build --brief examples/song_brief.json --output output/demo
 ~~~
 
+## Local AI lyric generation
+
+Generate original structured lyrics from a song idea using a locally running Ollama model.
+This adds no paid API dependency and does not send prompts to a cloud provider:
+
+```powershell
+ollama pull qwen2.5:3b
+ollama serve
+song-builder generate-lyrics --brief examples/ai_lyrics_brief.json --output output/new-song/lyrics.txt
+```
+
+The command writes `lyrics.txt` and a JSON validation sidecar. It supports Hindi,
+English and Hinglish language markers when requested by the brief. Review generated
+lyrics before score export. This feature generates lyrics only; it does not create
+melodies, phonemes, singing audio, or verify pronunciation. See
+[local AI lyric generation](docs/AI_LYRIC_GENERATION.md).
+
 ## Vocal and paired vocal/instrumental workflow
 
 Run vocal preflight first to catch missing lyrics, lyric/note-count mismatches, and language-specific
@@ -247,3 +264,28 @@ song-builder openutau-preflight
 ~~~
 
 Use --app-path and --singers-dir for portable/custom installations. This inventory is not a render test and intentionally never reports ready-to-render. Follow [the CPU-first local setup and render gate](docs/OPENUTAU_DIFFSINGER_LOCAL_SETUP.md) to create a short USTX, render it in OpenUtau, and audition the actual WAV. CPU rendering is the documented default; Intel Iris Xe acceleration is not assumed.
+
+
+### Cloud lyric providers
+
+You can use Gemini or Groq instead of installing Ollama. Set `GEMINI_API_KEY` or
+`GROQ_API_KEY`, then select `--provider gemini` or `--provider groq`. The default
+`--provider auto` prefers Gemini, then Groq, then local Ollama. It never silently
+fails over after a provider error. Free-tier quotas and eligible models are provider
+controlled. See [AI lyric generation](docs/AI_LYRIC_GENERATION.md).
+
+
+## Music trend research
+
+Research a current India public chart and produce an evidence-aware report before writing
+a new song:
+
+~~~powershell
+song-builder research-music --brief examples/hindi_hinglish_vocal_brief.json --output output/new-song/music_research_report.json
+~~~
+
+Use `--country us`, `--limit 50`, `--provider groq`, or `--reference-notes notes.txt`
+to customize the analysis. The free Apple Music RSS chart provides metadata only; the
+report does not pretend to have listened to songs or read their lyrics. User-supplied
+listening notes can support deeper script/storytelling comparisons. See
+[Music trend research](docs/MUSIC_TREND_RESEARCH.md).

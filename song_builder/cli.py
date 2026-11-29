@@ -4,6 +4,8 @@ import json
 import shutil
 
 from .brief import load_brief
+from .lyrics_generation import generate_lyrics
+from .music_research import analyze_music_trends
 from .openutau import export_ustx
 from .openutau_bundle import prepare_openutau_bundle
 from .openutau_preflight import inspect_openutau_installation
@@ -23,6 +25,22 @@ def main():
     sub.add_parser("doctor")
     validate = sub.add_parser("validate")
     validate.add_argument("--brief", required=True)
+    lyrics = sub.add_parser("generate-lyrics", help="generate original lyrics with a local Ollama model")
+    lyrics.add_argument("--brief", required=True)
+    lyrics.add_argument("--output", required=True, help="lyrics text output path")
+    lyrics.add_argument("--model", help="local Ollama model (default: qwen2.5:3b)")
+    lyrics.add_argument("--base-url", help="Ollama base URL (default: http://127.0.0.1:11434)")
+    lyrics.add_argument("--timeout", type=int, default=300)
+    lyrics.add_argument("--provider", choices=["auto", "local", "gemini", "groq"], default="auto")
+    research = sub.add_parser("research-music", help="compare current public music chart trends")
+    research.add_argument("--brief", required=True)
+    research.add_argument("--output", required=True, help="music_research_report.json output path")
+    research.add_argument("--country", default="in", help="Apple Music chart country code (default: in)")
+    research.add_argument("--limit", type=int, default=25, help="chart entries to analyze (1..100)")
+    research.add_argument("--provider", choices=["auto", "gemini", "groq"], default="auto")
+    research.add_argument("--model", help="optional Gemini/Groq model override")
+    research.add_argument("--reference-notes", help="UTF-8 text file with your own song-listening notes")
+    research.add_argument("--timeout", type=int, default=90)
     preflight = sub.add_parser("vocal-preflight")
     preflight.add_argument("--brief", required=True)
     pronunciation = sub.add_parser("pronunciation-check")
@@ -104,6 +122,23 @@ def main():
             "languages": list(brief.effective_languages),
             "duration_seconds": brief.duration_seconds,
         }, indent=2))
+    elif args.command == "generate-lyrics":
+        try:
+            print(json.dumps(generate_lyrics(
+                load_brief(args.brief), args.output, args.model, args.base_url, args.timeout, args.provider,
+            ), indent=2, ensure_ascii=False))
+        except (FileNotFoundError, RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
+    elif args.command == "research-music":
+        try:
+            from pathlib import Path
+            notes = Path(args.reference_notes).read_text(encoding="utf-8") if args.reference_notes else ""
+            print(json.dumps(analyze_music_trends(
+                load_brief(args.brief), args.output, args.country, args.limit,
+                args.provider, args.model, notes, args.timeout,
+            ), indent=2, ensure_ascii=False))
+        except (FileNotFoundError, RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
     elif args.command == "vocal-preflight":
         print(json.dumps(inspect_vocal_readiness(load_brief(args.brief)), indent=2))
     elif args.command == "pronunciation-check":

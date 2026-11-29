@@ -1,0 +1,306 @@
+"""Local, zero-paid-API lyric generation through an Ollama-compatible endpoint.
+
+The module generates structured song lyrics only. It does not generate melodies,
+singing audio, translations, or phonemes.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from .brief import SongBrief
+from .lyrics import parse_lyric_entries
+
+DEFAULT_BASE_URL = "http://127.0.0.1:11434"
+DEFAULT_MODEL = "qwen2.5:3b"
+ALLOWED_SECTIONS = {
+    "Intro", "Verse 1", "Pre-Chorus", "Chorus", "Verse 2",
+    "Bridge", "Final Chorus", "Outro",
+}
+
+
+def _prompt_for(brief: SongBrief) -> str:
+    languages = ", ".join(brief.effective_languages)
+    return f"""You are an experienced songwriter writing original, singable song lyrics.
+Create a complete song using this brief:
+Title: {brief.title}
+Theme/story: {brief.theme}
+Mood: {brief.mood}
+Genre direction: {brief.genre}
+Requested languages (BCP-47 tags): {languages}
+Code-switching requested: {brief.code_switching}
+Target duration: {brief.duration_seconds} seconds
+Tempo: {brief.bpm} BPM
+
+Return ONLY valid JSON with exactly these keys:
+{{
+  "title": "song title",
+  "language_plan": ["language tags used"],
+  "sections": [
+    {{"name": "Verse 1", "lyrics": "lyric lines"}},
+    {{"name": "Chorus", "lyrics": "lyric lines"}}
+  ]
+}}
+
+Songwriting requirements:
+- Write fresh, coherent, emotionally specific lyrics; do not quote or imitate any existing song.
+- Include a clear story/emotional progression, memorable chorus hook, natural phrasing and purposeful rhyme.
+- Make the amount of lyrics appropriate for a {brief.duration_seconds}-second song at {brief.bpm} BPM.
+- Use a sensible complete structure: Verse 1, Chorus, Verse 2, Chorus, Bridge, Final Chorus, and optional Intro/Pre-Chorus/Outro.
+- Keep each section distinct; do not pad with repeated filler.
+- Use only the requested languages. For mixed-language lines, mark each language span inline using {{hi}}, {{en}}, or {{hi-Latn}}. A marker remains active until another marker appears. Use {{hi-Latn}} for Latin-script Hindi, not English.
+- For a single language, use its corresponding marker where needed: Hindi Devanagari {{hi}}, English {{en}}, Hinglish {{hi-Latn}}.
+- Hindi must be natural Devanagari; Hinglish must be natural conversational Latin-script Hindi, not mechanically transliterated English.
+- Do not include phoneme spellings, singer instructions, production notes, markdown fences, or commentary.
+- Section names must be one of: {", ".join(sorted(ALLOWED_SECTIONS))}.
+"""
+
+
+def _extract_json(content: str) -> dict:
+    text = content.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^\`\`\`(?:json)?\s*", "", text)
+        text = re.sub(r"\s*\`\`\`$", "", text)
+    try:
+        result = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise RuntimeError(f"local model returned invalid JSON: {error}") from error
+    if not isinstance(result, dict):
+        raise TypeError("local model response must be a JSON object")
+    return result
+
+
+def validate_generated_lyrics(payload: dict, brief: SongBrief) -> dict:
+    """Validate structure and requested language tags without guessing phonemes."""
+    if set(payload) != {"title", "language_plan", "sections"}:
+        raise ValueError("lyrics response must contain exactly title, language_plan, and sections")
+    title = payload["title"]
+    sections = payload["sections"]
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("generated title must be a non-empty string")
+    if not isinstance(sections, list) or len(sections) < 4:
+        raise ValueError("generated song must contain at least four structured sections")
+
+    names = []
+    rendered = []
+    for section in sections:
+        if not isinstance(section, dict) or set(section) != {"name", "lyrics"}:
+            raise ValueError("each section must contain exactly name and lyrics")
+        name, lyrics = section["name"], section["lyrics"]
+        if name not in ALLOWED_SECTIONS:
+            raise ValueError(f"unsupported song section: {name!r}")
+        if not isinstance(lyrics, str) or not lyrics.strip():
+            raise ValueError(f"section {name!r} has no lyrics")
+        names.append(name)
+        rendered.append(f"[{name}]\n{lyrics.strip()}")
+
+    if "Verse 1" not in names or "Chorus" not in names:
+        raise ValueError("generated lyrics must include Verse 1 and Chorus")
+    if names.count("Chorus") + names.count("Final Chorus") < 2:
+        raise ValueError("generated lyrics must repeat the chorus or include a final chorus")
+
+    lyrics_text = "\n\n".join(rendered)
+    analysis = parse_lyric_entries(
+        lyrics_text, alignment="word", languages=brief.effective_languages
+    )
+    if not analysis["entries"]:
+        raise ValueError("generated lyrics contain no usable lyric entries")
+    canonical_languages = {tag.lower(): tag for tag in brief.effective_languages}
+    allowed = set(canonical_languages)
+    used = {entry["language"].lower() for entry in analysis["entries"]}
+    if not brief.code_switching and len(used) > 1:
+        raise ValueError("generated lyrics switched languages although code_switching is false")
+    unexpected = used - allowed
+    if unexpected:
+        raise ValueError(
+            "generated lyrics use unrequested language tags: " + ", ".join(sorted(unexpected))
+        )
+
+    language_plan = payload["language_plan"]
+    if not isinstance(language_plan, list) or not all(isinstance(item, str) for item in language_plan):
+        raise ValueError("language_plan must be a list of language tags")
+    return {
+        "title": title.strip(),
+        "lyrics": lyrics_text,
+        "sections": sections,
+        "language_plan": sorted(canonical_languages[tag] for tag in used),
+        "lyric_analysis": analysis,
+        "validation": "structure_and_language_validated",
+        "singing_or_pronunciation_verified": False,
+    }
+
+
+
+REMOTE_DEFAULT_MODELS = {
+    "gemini": "gemini-2.5-flash",
+    "groq": "openai/gpt-oss-20b",
+}
+
+
+def _remote_lyrics(brief: SongBrief, provider: str, model: str | None, timeout: int) -> dict:
+    """Generate validated structured lyrics through Gemini or Groq."""
+    key_name = "GEMINI_API_KEY" if provider == "gemini" else "GROQ_API_KEY"
+    key = os.getenv(key_name)
+    if not key:
+        raise ValueError(f"{key_name} is required for provider={provider}")
+    selected_model = model or REMOTE_DEFAULT_MODELS[provider]
+    prompt = _prompt_for(brief)
+    if provider == "gemini":
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{selected_model}:generateContent"
+        )
+        request_body = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.85, "maxOutputTokens": 4096},
+        }
+        headers = {"x-goog-api-key": key}
+    else:
+        url = "https://api.groq.com/openai/v1/chat/completions"
+        request_body = {
+            "model": selected_model,
+            "messages": [
+                {"role": "system", "content": "Follow the structured JSON songwriting format exactly."},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": 0.85,
+            "max_tokens": 4096,
+            "response_format": {"type": "json_object"},
+        }
+        headers = {"Authorization": f"Bearer {key}"}
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(request_body).encode("utf-8"),
+        headers={**headers, "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace")[:800]
+        raise RuntimeError(f"{provider} API returned HTTP {error.code}: {detail}") from None
+    except urllib.error.URLError as error:
+        raise RuntimeError(f"could not reach {provider} API: {error.reason}") from None
+    except (TimeoutError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"{provider} lyrics request failed: {error}") from error
+    try:
+        if provider == "gemini":
+            content = "\n".join(
+                part["text"] for part in body["candidates"][0]["content"]["parts"]
+                if "text" in part
+            )
+        else:
+            content = body["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError):
+        raise RuntimeError(f"{provider} returned an empty or unexpected response") from None
+    if not isinstance(content, str) or not content.strip():
+        raise RuntimeError(f"{provider} returned empty lyric content")
+    result = validate_generated_lyrics(_extract_json(content), brief)
+    result.update({
+        "model": selected_model,
+        "provider": provider,
+        "cost": "provider_free_tier_if_available",
+        "duration_target_seconds": brief.duration_seconds,
+        "note": (
+            "Lyrics were generated and structurally checked. Provider quotas may apply. "
+            "This does not verify melody fit, phonemes, pronunciation, or sung audio."
+        ),
+    })
+    return result
+
+
+def generate_lyrics(
+    brief: SongBrief,
+    output: str | Path,
+    model: str | None = None,
+    base_url: str | None = None,
+    timeout: int = 300,
+    provider: str = "local",
+) -> dict:
+    """Generate lyrics using a locally running Ollama-compatible chat API."""
+    brief.validate()
+    if provider == "auto":
+        if os.getenv("GEMINI_API_KEY"):
+            provider = "gemini"
+        elif os.getenv("GROQ_API_KEY"):
+            provider = "groq"
+        else:
+            provider = "local"
+    if provider not in {"local", "gemini", "groq"}:
+        raise ValueError("provider must be local, gemini, groq, or auto")
+    if brief.song_type == "instrumental" or brief.lyrics_mode == "instrumental":
+        raise ValueError("AI lyric generation requires a vocal or both song brief")
+    if timeout < 1:
+        raise ValueError("timeout must be a positive number of seconds")
+    if provider in {"gemini", "groq"}:
+        result = _remote_lyrics(brief, provider, model, timeout)
+        target = Path(output)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(result["lyrics"] + "\n", encoding="utf-8")
+        report_path = target.with_suffix(target.suffix + ".json")
+        report_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        result["output_file"] = str(target)
+        result["report_file"] = str(report_path)
+        return result
+    selected_model = model or os.getenv("SONG_BUILDER_LYRICS_MODEL", DEFAULT_MODEL)
+    endpoint = (base_url or os.getenv("SONG_BUILDER_OLLAMA_URL", DEFAULT_BASE_URL)).rstrip("/")
+    if not selected_model.strip():
+        raise ValueError("model name must not be empty")
+    request_body = {
+        "model": selected_model,
+        "messages": [
+            {"role": "system", "content": "You write original lyrics and follow JSON output instructions exactly."},
+            {"role": "user", "content": _prompt_for(brief)},
+        ],
+        "stream": False,
+        "format": "json",
+        "options": {"temperature": 0.85},
+    }
+    request = urllib.request.Request(
+        endpoint + "/api/chat",
+        data=json.dumps(request_body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except urllib.error.URLError as error:
+        raise RuntimeError(
+            f"could not reach local Ollama endpoint at {endpoint}; start Ollama and pull "
+            f"the model {selected_model!r}. No paid API fallback is used. Details: {error}"
+        ) from error
+    except (TimeoutError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"local lyrics model request failed: {error}") from error
+
+    try:
+        content = body["message"]["content"]
+    except (KeyError, TypeError) as error:
+        raise RuntimeError("local model response is missing message.content") from error
+    if not isinstance(content, str):
+        raise TypeError("local model message.content must be text")
+    result = validate_generated_lyrics(_extract_json(content), brief)
+    result.update({
+        "model": selected_model,
+        "provider": "local_ollama_compatible",
+        "endpoint": endpoint,
+        "cost": "local_inference_no_paid_api",
+        "duration_target_seconds": brief.duration_seconds,
+        "note": (
+            "Lyrics were generated and structurally checked. Human review is still needed; "
+            "this does not verify melody fit, phonemes, pronunciation, or sung audio."
+        ),
+    })
+    target = Path(output)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(result["lyrics"] + "\n", encoding="utf-8")
+    report_path = target.with_suffix(target.suffix + ".json")
+    report_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    result["output_file"] = str(target)
+    result["report_file"] = str(report_path)
+    return result

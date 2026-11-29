@@ -1,0 +1,16 @@
+{
+  "title": "Dil Se Door",
+  "genre": "indian-fusion",
+  "mood": "romantic",
+  "language": "multilingual",
+  "languages": ["hi", "en", "hi-Latn"],
+  "code_switching": true,
+  "bpm": 92,
+  "duration_seconds": 210,
+  "key": "G",
+  "theme": "Two people separated by distance but emotionally connected",
+  "song_type": "vocal",
+  "lyrics_mode": "generate",
+  "lyric_alignment": "word",
+  "lyrics": ""
+}
