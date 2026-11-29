@@ -4,6 +4,7 @@ import json
 import shutil
 
 from .brief import load_brief
+from .ai_lyrics import generate_lyrics, save_lyrics
 from .openutau import export_ustx
 from .openutau_bundle import prepare_openutau_bundle
 from .openutau_preflight import inspect_openutau_installation
@@ -21,6 +22,12 @@ def main():
     parser = argparse.ArgumentParser(prog="song-builder")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor")
+    lyric_gen = sub.add_parser("generate-lyrics")
+    lyric_gen.add_argument("--brief", required=True)
+    lyric_gen.add_argument("--output", required=True)
+    lyric_gen.add_argument("--provider", choices=["auto", "gemini", "groq"], default="auto")
+    lyric_gen.add_argument("--model", help="optional provider model ID override")
+    lyric_gen.add_argument("--timeout", type=int, default=90)
     validate = sub.add_parser("validate")
     validate.add_argument("--brief", required=True)
     preflight = sub.add_parser("vocal-preflight")
@@ -88,7 +95,14 @@ def main():
                 parser.error(f"invalid or duplicate {option_name} entry: {item!r}")
             result[language] = value
         return result
-    if args.command == "doctor":
+    if args.command == "generate-lyrics":
+        try:
+            result = generate_lyrics(load_brief(args.brief), args.provider, args.model, args.timeout)
+            result["output"] = save_lyrics(result, args.output)
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+        except (FileNotFoundError, RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
+    elif args.command == "doctor":
         print(json.dumps({
             "python": "ok",
             "ffmpeg": shutil.which("ffmpeg") or "optional/not found",
