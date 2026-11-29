@@ -175,11 +175,13 @@ def make_remote_script(lyrics: str, tags: str, duration_ms: int) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--brief", required=True)
-    parser.add_argument("--lyrics", required=True)
-    parser.add_argument("--output-dir", required=True)
-    parser.add_argument("--run-id", required=True)
-    parser.add_argument("--duration-seconds", type=int, required=True)
+    parser.add_argument("--preflight-only", action="store_true",
+                        help="validate Kaggle authentication without submitting a kernel")
+    parser.add_argument("--brief")
+    parser.add_argument("--lyrics")
+    parser.add_argument("--output-dir")
+    parser.add_argument("--run-id")
+    parser.add_argument("--duration-seconds", type=int)
     parser.add_argument("--max-wait-seconds", type=int, default=18000)
     parser.add_argument("--poll-seconds", type=int, default=60)
     args = parser.parse_args()
@@ -189,6 +191,16 @@ def main() -> int:
         validate_kaggle_credentials(username)
     except RuntimeError as exc:
         raise SystemExit(str(exc)) from None
+    if args.preflight_only:
+        print("Kaggle preflight-only mode: no kernel was submitted.", flush=True)
+        return 0
+    required = {
+        "--brief": args.brief, "--lyrics": args.lyrics, "--output-dir": args.output_dir,
+        "--run-id": args.run_id, "--duration-seconds": args.duration_seconds,
+    }
+    missing = [name for name, value in required.items() if value is None]
+    if missing:
+        raise SystemExit("Missing required arguments: " + ", ".join(missing))
     if not 30 <= args.duration_seconds <= 600:
         raise SystemExit("duration-seconds must be between 30 and 600.")
 
