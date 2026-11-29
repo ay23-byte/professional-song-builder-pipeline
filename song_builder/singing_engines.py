@@ -147,7 +147,7 @@ def singing_engine_report(brief: SongBrief | None = None, host_profile: dict | N
                 "English"
             ],
             "requested_language_fit": "unsupported-Hindi-Hinglish",
-            "automatic_pipeline_ready": false,
+            "automatic_pipeline_ready": False,
             "blockers": [
                 "Requires an existing clean vocal melody reference, not just this project's MIDI and lyrics.",
                 "Published language support is Chinese and English; Hindi/Hinglish is not documented.",
@@ -167,7 +167,7 @@ def singing_engine_report(brief: SongBrief | None = None, host_profile: dict | N
             "host_fit": "not-a-fit-without-cuda",
             "language_support": "multilingual research model; exact Hindi/Hinglish coverage unverified",
             "requested_language_fit": "unverified-for-Hindi-Hinglish",
-            "automatic_pipeline_ready": false,
+            "automatic_pipeline_ready": False,
             "blockers": [
                 "Official quick start expects NVIDIA GPU, CUDA and cuDNN.",
                 "A project-compatible inference adapter and verified released checkpoint are not available in this repository.",
@@ -186,7 +186,7 @@ def singing_engine_report(brief: SongBrief | None = None, host_profile: dict | N
             "host_fit": "not-tested-on-current-host",
             "language_support": "multilingual singing voice conversion research; Hindi-specific quality not established",
             "requested_language_fit": "conversion-only-not-verified-for-Hindi",
-            "automatic_pipeline_ready": false,
+            "automatic_pipeline_ready": False,
             "blockers": [
                 "Requires an already-sung source vocal; it cannot replace the missing singing synthesis stage.",
                 "Multilingual conversion claims do not prove Hindi/Hinglish synthesis or pronunciation.",
@@ -204,7 +204,7 @@ def singing_engine_report(brief: SongBrief | None = None, host_profile: dict | N
             "host_fit": "not-a-verified-fit-without-cuda",
             "language_support": "language-agnostic conversion is claimed; this is not evidence of Hindi text-to-singing generation",
             "requested_language_fit": "conversion-only-not-verified-for-Hindi-synthesis",
-            "automatic_pipeline_ready": false,
+            "automatic_pipeline_ready": False,
             "blockers": [
                 "Requires a source singing performance; cannot generate a vocal from lyrics and MIDI alone.",
                 "Language-agnostic conversion does not establish Hindi/Hinglish phoneme generation or text-to-singing support.",
@@ -221,10 +221,13 @@ def singing_engine_report(brief: SongBrief | None = None, host_profile: dict | N
         "engines": engines,
         "excluded_speech_generators": [{"id": "voxcpm2", "name": "VoxCPM2", "reason": "multilingual speech TTS, including Hindi, but not a score-conditioned singing synthesizer", "source": "https://github.com/OpenBMB/VoxCPM"}],
         "recommendation": (
-            "For a CPU-first Windows workflow, investigate OpenUtau + a licensed, "
-            "language-compatible DiffSinger voicebank first. Keep vocal rendering manual "
-            "until a real vocal WAV has been generated, checked, and auditioned. No candidate "
-            "is currently verified for automatic Hindi/Hinglish singing."
+            "For a CPU-first Windows workflow, OpenUtau + a licensed, language-compatible "
+            "DiffSinger voicebank remains the only documented CPU-first route in this review, "
+            "but Hindi/Hinglish and headless automation are unverified. YingMusic-Singer-Plus "
+            "is only a possible English manual experiment when a clean melody vocal reference "
+            "exists; its public demo is not a guaranteed production API. TCSinger 2 and TechSinger "
+            "are research/CUDA paths, while FreeSVC and SoulX-Singer-SVC only convert an existing "
+            "sung vocal. No candidate is verified for automatic Hindi/Hinglish singing."
         ),
         "verification_policy": (
             "Installed packages, detected accelerators, and non-silent WAV checks are not "
