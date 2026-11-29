@@ -1,18 +1,10 @@
 # Professional Song Builder Pipeline
 
-An open-source, zero-paid-API-first pipeline for creating original songs, instrumentals, vocal demos, mastered audio, visualizers, and YouTube-ready video packages.
+An open-source, zero-paid-API-first pipeline for creating original songs and instrumentals.
 
-> Status: initial project bootstrap. The pipeline is designed to run on GitHub Actions CPU runners and local Windows/Linux machines. Heavy generative models are optional adapters; the core workflow must remain testable without model downloads or external paid services.
-
-## Goals
-
-- Generate original song briefs and structured lyrics.
-- Compose reproducible MIDI arrangements and render them with SoundFonts when available.
-- Support optional local music-generation and vocal-generation backends without making them mandatory.
-- Mix, master, validate, and package WAV/MP3/MP4 deliverables.
-- Create lyric/visualizer videos and metadata for YouTube.
-- Upload privately only when explicitly enabled and credentials are configured.
-- Never silently substitute copyrighted recordings or unlicensed assets.
+> Current status: the brief/validation foundation and a CPU-based synthesized instrumental
+> preview engine are implemented. Real singing synthesis, recorded/SoundFont instruments,
+> and commercial-grade mastering are not yet implemented.
 
 ## Quick start
 
@@ -25,12 +17,15 @@ python -m song_builder.cli doctor
 python -m song_builder.cli build --brief examples/song_brief.json --output output/demo
 ```
 
-The default CPU-safe demo builds a structured song package and MIDI arrangement. Audio rendering requires a compatible MIDI synthesizer and SoundFont; optional generative backends can be configured separately.
+The build creates a multi-track MIDI arrangement, arrangement JSON, stereo 44.1 kHz WAV,
+production metadata and (when FFmpeg is installed) an MP3. The audio is an original CPU-
+synthesized preview, not a SoundFont/recorded-instrument production. See
+`docs/INSTRUMENTAL_RENDERING.md` for its quality boundaries.
 
-## Configuration
+Vocal and `both` jobs fail explicitly until real singing synthesis is available. No narration
+TTS is passed off as singing. No paid API or model download is required.
 
-See `docs/ARCHITECTURE.md`, `docs/CONFIGURATION.md`, and `.env.example`. Secrets belong in GitHub Actions secrets, never in source files.
+## Rights
 
-## License
-
-MIT for the project code. Generated content, model weights, SoundFonts, samples, and third-party assets remain subject to their own licenses. Check rights before publishing.
+Project code is MIT licensed. Any optional future SoundFonts, models, datasets, samples and
+third-party assets retain their own licenses. Verify rights before commercial use or publication.
