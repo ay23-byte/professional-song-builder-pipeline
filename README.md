@@ -3,8 +3,8 @@
 An open-source, zero-paid-API-first pipeline for creating original songs and instrumentals.
 
 > Current status: full-length synthesized instrumental previews, editable MIDI arrangements,
-> song briefs and an OpenUtau vocal-score export bridge are implemented. Automatic singing WAV
-> synthesis and commercial-grade mastering are not yet implemented.
+> song briefs, OpenUtau vocal-score export, and real-vocal WAV stem assembly are implemented.
+> Automatic singing WAV synthesis and commercial-grade mastering are not yet implemented.
 
 ## Quick start
 
@@ -17,18 +17,28 @@ python -m song_builder.cli doctor
 python -m song_builder.cli build --brief examples/song_brief.json --output output/demo
 ~~~
 
-For a vocal score, install OpenUtau and a licensed voicebank, then export a project:
+## Vocal and paired vocal/instrumental workflow
+
+Install OpenUtau and a licensed compatible voicebank, then export an editable singing score:
 
 ~~~bash
 song-builder export-openutau --brief examples/vocal_brief.json --output output/vocal.ustx --singer-id "YOUR_SINGER_ID" --phonemizer "YOUR_PHONEMIZER"
 ~~~
 
-Open the project in OpenUtau and render WAV from its GUI. The exporter does not claim that an
-unrendered project is a vocal track. See docs/OPENUTAU_SINGING_BRIDGE.md for setup, language
-constraints and licensing notes.
+Open the `.ustx` in OpenUtau, inspect lyric phonemes and note timing, and render a WAV from its GUI. Then assemble the real rendered vocal with the arrangement:
 
-The built-in instrumental audio is an original CPU-synthesized preview, not a recording of real
-instruments or a SoundFont production. See docs/INSTRUMENTAL_RENDERING.md.
+~~~bash
+song-builder build --brief examples/vocal_brief.json --output output/vocal-song --vocal-wav output/rendered-vocal.wav
+~~~
 
-No paid API or model download is required. Third-party voicebanks and models are not bundled;
-check their individual licenses and terms before commercial use.
+The package preserves `vocal.wav` and `instrumental.wav` as separate stems and creates `master.wav` plus an optional FFmpeg `master.mp3`. See [the vocal assembly guide](docs/VOCAL_STEM_ASSEMBLY.md) and [OpenUtau bridge guide](docs/OPENUTAU_SINGING_BRIDGE.md).
+
+The OpenUtau exporter does not claim that an unrendered project is a vocal track. Voicebank language support and licensing vary; Hindi/Hinglish pronunciation is not guaranteed.
+
+## Instrumental quality boundary
+
+The built-in instrumental audio is an original CPU-synthesized preview, not a recording of real instruments or a SoundFont production. A licensed SoundFont can be used through FluidSynth; see [instrumental rendering](docs/INSTRUMENTAL_RENDERING.md).
+
+The vocal assembly stage is a peak-safe stem mix, not LUFS/true-peak certified commercial mastering. Professional release still requires listening review and a proper DAW mastering pass.
+
+No paid API or model download is required. Third-party voicebanks and models are not bundled; check their individual licenses and terms before commercial use.

@@ -86,7 +86,7 @@ def test_vocal_job_cannot_claim_instrumental_lyrics_mode():
 @pytest.mark.parametrize("song_type", ["vocal", "both"])
 def test_vocal_build_fails_honestly_until_singing_backend_exists(song_type, tmp_path):
     brief = SongBrief(title="No fake vocals", song_type=song_type, lyrics_mode="generate")
-    with pytest.raises(NotImplementedError, match="Vocal synthesis is not available"):
+    with pytest.raises(ValueError, match="real rendered vocal WAV"):
         build_song(brief, tmp_path / "out")
 
 
@@ -121,3 +121,58 @@ def test_openutau_requires_singer_phonemizer_and_lyrics():
 def test_openutau_rejects_instrumental_brief():
     with pytest.raises(ValueError, match="song_type"):
         make_ustx_project(SongBrief(title="Instrumental"), "Singer.Test", "English ARPAsing")
+
+
+
+def _write_test_vocal(path, sample_rate=44100, seconds=1.0, channels=1):
+    import numpy as np
+
+    frames = int(sample_rate * seconds)
+    t = np.arange(frames) / sample_rate
+    mono = (0.2 * np.sin(2 * np.pi * 220 * t) * 32767).astype("<i2")
+    samples = np.column_stack([mono, mono]) if channels == 2 else mono
+    with wave.open(str(path), "wb") as output:
+        output.setnchannels(channels)
+        output.setsampwidth(2)
+        output.setframerate(sample_rate)
+        output.writeframes(samples.tobytes())
+
+
+@pytest.mark.parametrize("song_type", ["vocal", "both"])
+def test_build_assembles_real_vocal_and_preserves_stems(song_type, tmp_path):
+    vocal = tmp_path / "rendered_vocal.wav"
+    _write_test_vocal(vocal, seconds=2.0)
+    brief = SongBrief(
+        title="Vocal assembly", song_type=song_type, lyrics_mode="provided",
+        lyrics="A real sung line", duration_seconds=60,
+    )
+    output = tmp_path / "package"
+    result = build_song(brief, output, vocal_wav=vocal)
+    assert result["production_status"] == "assembled_with_user_rendered_vocal"
+    assert {"instrumental.wav", "vocal.wav", "master.wav", "metadata.json"} <= set(result["files"])
+    assert (output / "vocal.wav").read_bytes() == vocal.read_bytes()
+    with wave.open(str(output / "master.wav"), "rb") as master:
+        assert master.getnchannels() == 2
+        assert master.getframerate() == 44100
+        assert master.getnframes() > 0
+    metadata = json.loads((output / "metadata.json").read_text(encoding="utf-8"))
+    assert metadata["vocal_mix"]["renderer"] == "external_vocal_wav_mix"
+    assert metadata["production_status"] == "assembled_with_user_rendered_vocal"
+
+
+def test_vocal_wav_rejected_for_instrumental_song(tmp_path):
+    vocal = tmp_path / "vocal.wav"
+    _write_test_vocal(vocal)
+    with pytest.raises(ValueError, match="cannot be supplied"):
+        build_song(SongBrief(title="Instrumental"), tmp_path / "out", vocal_wav=vocal)
+
+
+def test_vocal_sample_rate_mismatch_is_actionable(tmp_path):
+    from song_builder.mixing import assemble_vocal_mix
+
+    instrumental = tmp_path / "instrumental.wav"
+    vocal = tmp_path / "vocal.wav"
+    _write_test_vocal(instrumental, sample_rate=44100)
+    _write_test_vocal(vocal, sample_rate=48000)
+    with pytest.raises(ValueError, match="sample-rate mismatch"):
+        assemble_vocal_mix(instrumental, vocal, tmp_path / "master.wav")
