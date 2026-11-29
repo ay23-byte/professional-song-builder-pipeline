@@ -75,9 +75,9 @@ compatible renderer if you supply one; it does not create or install that engine
 Therefore:
 
 - **Instrumental:** produces a synthesized instrumental preview/package.
-- **Vocal or both:** produces AI lyrics, arrangement, MIDI, alignment and
-  diagnostics; without a configured real singing renderer it stops at the
-  honest `lyrics_and_arrangement_ready_singing_renderer_required` status.
+- **Vocal or both:** generates AI lyrics and arrangement, then dispatches the
+  lyrics to HeartMuLa on Kaggle for a full-song MP3. The first GPU execution is
+  still required to validate the runtime and audio quality.
 - It never labels speech TTS, an unrendered OpenUtau score, or a placeholder as
   actual singing.
 
@@ -92,7 +92,7 @@ be introduced as a workaround.
 Vocal and `both` runs now dispatch the generated lyrics and creative direction to a
 **private Kaggle GPU kernel** running the Apache-2.0 HeartMuLa 3B release. The
 kernel downloads the public HeartMuLa model and codec, uses FP16 with lazy loading
-for the free P100-class GPU path, generates a lyrics-conditioned full-song MP3,
+on Kaggle's free dual-T4 GPU path, generates a lyrics-conditioned full-song MP3,
 and returns only the MP3 and a small render report to GitHub Actions. Model weights
 and temporary source files stay in Kaggle's temporary directory rather than the
 downloadable output bundle.
@@ -113,7 +113,7 @@ Kaggle GPU job fails.
 **Free-tier caveats:** Kaggle controls free GPU quota and availability. GPU
 sessions can be queued during busy periods, and a successful dispatch is not a
 guarantee that a GPU will be allocated. The current bridge requests the
-`NvidiaTeslaP100` accelerator and uses FP16 plus lazy loading; if Kaggle changes
+`NvidiaTeslaT4` accelerator and uses FP16 plus lazy loading; if Kaggle changes
 the available accelerator identifiers or denies the account GPU quota, the
 workflow will fail visibly. This is not paid compute and no billing secret is
 used.
