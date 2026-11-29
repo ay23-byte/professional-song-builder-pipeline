@@ -58,9 +58,9 @@ class SongBrief:
         if self.mood not in MOODS:
             raise ValueError(f"unsupported mood: {self.mood}")
         if self.song_type not in SONG_TYPES:
-            raise ValueError(f"song_type must be one of: {", ".join(sorted(SONG_TYPES))}")
+            raise ValueError(f"song_type must be one of: {sorted(SONG_TYPES)}")
         if self.lyrics_mode not in LYRICS_MODES:
-            raise ValueError(f"lyrics_mode must be one of: {", ".join(sorted(LYRICS_MODES))}")
+            raise ValueError(f"lyrics_mode must be one of: {sorted(LYRICS_MODES)}")
         if not isinstance(self.bpm, int) or isinstance(self.bpm, bool) or not 50 <= self.bpm <= 200:
             raise ValueError("bpm must be an integer between 50 and 200")
         if not isinstance(self.duration_seconds, int) or isinstance(self.duration_seconds, bool):
