@@ -8,8 +8,8 @@ from .openutau import export_ustx
 from .pipeline import build_song
 from .pronunciation import inspect_pronunciation_coverage
 from .singing_engines import singing_engine_report
-from .vocal_preflight import inspect_vocal_readiness
 from .vocal_audio_qa import inspect_vocal_audio
+from .vocal_preflight import inspect_vocal_readiness
 
 
 def main():
