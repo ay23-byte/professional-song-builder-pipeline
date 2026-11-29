@@ -157,6 +157,7 @@ def test_build_assembles_real_vocal_and_preserves_stems(song_type, tmp_path):
         assert master.getnframes() > 0
     metadata = json.loads((output / "metadata.json").read_text(encoding="utf-8"))
     assert metadata["vocal_mix"]["renderer"] == "external_vocal_wav_mix"
+    assert metadata["mastering"]["status"] in {"mastered", "bypassed_ffmpeg_unavailable"}
     assert metadata["production_status"] == "assembled_with_user_rendered_vocal"
 
 
@@ -262,3 +263,62 @@ def test_chorus_has_stronger_groove_than_intro():
                     if event["kind"] == "kick" and arrangement["sections"][int(event["beat"] // 4)]["name"] in {"chorus", "final_chorus"}]
     assert intro_kicks and chorus_kicks
     assert max(chorus_kicks) > max(intro_kicks)
+
+
+def test_instrumental_build_reports_mastering_stage(tmp_path):
+    output = tmp_path / "instrumental"
+    build_song(SongBrief(title="Mastered instrumental", duration_seconds=60), output)
+    metadata = json.loads((output / "metadata.json").read_text(encoding="utf-8"))
+    assert metadata["mastering"]["status"] in {"mastered", "bypassed_ffmpeg_unavailable"}
+    assert metadata["vocal_mix"] is None
+    assert (output / "master.wav").is_file()
+
+
+def test_mastering_fallback_copies_premaster_and_reports_bypass(tmp_path, monkeypatch):
+    import shutil
+
+    from song_builder.mastering import master_wav
+
+    source = tmp_path / "premaster.wav"
+    destination = tmp_path / "master.wav"
+    source.write_bytes(b"premaster-data")
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    report = master_wav(source, destination)
+    assert destination.read_bytes() == source.read_bytes()
+    assert report["status"] == "bypassed_ffmpeg_unavailable"
+    assert "no loudness or true-peak compliance" in report["note"]
+
+
+def test_two_pass_mastering_uses_measured_loudnorm_values(tmp_path, monkeypatch):
+    import json
+    import shutil
+    from types import SimpleNamespace
+
+    from song_builder.mastering import master_wav
+
+    source = tmp_path / "premaster.wav"
+    destination = tmp_path / "master.wav"
+    source.write_bytes(b"premaster")
+    measurement = {
+        "input_i": "-20.0", "input_tp": "-2.0", "input_lra": "4.0",
+        "input_thresh": "-30.0", "target_offset": "0.5",
+        "output_i": "-14.0", "output_tp": "-1.0", "output_lra": "4.0",
+    }
+    calls = []
+
+    def fake_run(command, **_kwargs):
+        calls.append(command)
+        if len(calls) == 2:
+            destination.write_bytes(b"mastered")
+        return SimpleNamespace(stderr=json.dumps(measurement))
+
+    monkeypatch.setattr(shutil, "which", lambda _name: "ffmpeg")
+    monkeypatch.setattr("song_builder.mastering.subprocess.run", fake_run)
+    report = master_wav(source, destination)
+    assert len(calls) == 2
+    filter_args = calls[1][calls[1].index("-af") + 1]
+    assert "measured_I=-20.0" in filter_args
+    assert "measured_TP=-2.0" in filter_args
+    assert report["status"] == "mastered"
+    assert report["measured_output"]["integrated_lufs"] == "-14.0"
+    assert destination.read_bytes() == b"mastered"

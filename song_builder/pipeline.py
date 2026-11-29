@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .audio import render_instrumental_wav
 from .composition import make_arrangement, save_arrangement, write_midi
+from .mastering import master_wav
 from .mixing import assemble_vocal_mix, preserve_vocal_stem
 
 
@@ -40,12 +41,18 @@ def build_song(brief, output, vocal_wav=None):
         if not vocal_source.is_file():
             raise FileNotFoundError(f"rendered vocal WAV not found: {vocal_source}")
         preserve_vocal_stem(vocal_source, out / "vocal.wav")
-        master_report = assemble_vocal_mix(
-            out / "instrumental.wav", out / "vocal.wav", out / "master.wav"
+        premaster_path = out / ".premaster.wav"
+        mix_report = assemble_vocal_mix(
+            out / "instrumental.wav", out / "vocal.wav", premaster_path
         )
+        master_report = {
+            "mix": mix_report,
+            "mastering": master_wav(premaster_path, out / "master.wav"),
+        }
+        premaster_path.unlink(missing_ok=True)
         production_status = "assembled_with_user_rendered_vocal"
     elif brief.song_type == "instrumental":
-        shutil.copy2(out / "instrumental.wav", out / "master.wav")
+        master_report = {"mastering": master_wav(out / "instrumental.wav", out / "master.wav")}
 
     metadata = {
         "title": brief.title,
@@ -61,13 +68,14 @@ def build_song(brief, output, vocal_wav=None):
         "duration_rendered_seconds": audio_report["duration_seconds"],
         "sections": arrangement["sections"],
         "audio_render": audio_report,
-        "vocal_mix": master_report,
+        "vocal_mix": master_report.get("mix") if master_report and "mix" in master_report else None,
+        "mastering": master_report.get("mastering") if master_report else None,
         "production_status": production_status,
         "limitations": [
             "The instrumental renderer is a synthesized preview unless a licensed SoundFont is configured.",
             "A supplied vocal WAV is preserved unchanged as a separate stem.",
-            "The master uses fixed stem gains and sample-peak safety only; it is not LUFS/true-peak certified mastering.",
-            "Vocal timing, pitch, tuning, EQ, de-essing and compression must be reviewed in a DAW.",
+            "Two-pass FFmpeg loudnorm is applied when FFmpeg is installed; otherwise the premaster is copied unchanged.",
+            "Loudness normalization does not replace creative EQ, de-essing, vocal compression, tuning, timing, or listening review.",
         ],
     }
     (out / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
