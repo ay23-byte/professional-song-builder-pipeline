@@ -27,6 +27,19 @@ Instrumental briefs skip lyrics and create an instrumental package.
 See [Unified song creation workflow](docs/UNIFIED_SONG_WORKFLOW.md) for all
 completion states, provider behavior, and examples.
 
+## Create songs from GitHub Actions (no local IDE)
+
+Open **Actions → Create Original Song → Run workflow** on `main`, fill in the
+song brief, choose Gemini/Groq, and run. The workflow performs research,
+AI direction, lyric generation, composition, and the available render/preparation
+steps on a GitHub-hosted runner. It uploads the generated files as the
+`song-builder-output` artifact for 14 days.
+
+Add `GEMINI_API_KEY` and/or `GROQ_API_KEY` in repository Actions secrets.
+Vocal/both builds currently stop at the real-singing-renderer boundary; they
+do not fabricate singing or require a local IDE. See
+[GitHub Actions song creation](docs/GITHUB_ACTIONS_SONG_CREATION.md).
+
 ## Quick start
 
 ~~~bash
