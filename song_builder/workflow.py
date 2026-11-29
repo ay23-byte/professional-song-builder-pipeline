@@ -14,10 +14,10 @@ from .lyric_alignment import align_lyrics_to_melody
 from .lyrics_generation import generate_lyrics
 from .music_director import direct_music_style
 from .music_research import analyze_music_trends
+from .openutau_bundle import prepare_openutau_bundle
 from .pipeline import build_song
 from .prosody import analyze_prosody
 from .singer_profiles import resolve_singer_profile
-from .openutau_bundle import prepare_openutau_bundle
 
 
 def create_song(
@@ -45,7 +45,7 @@ def create_song(
     out.mkdir(parents=True, exist_ok=True)
     research_path = out / "music_research_report.json"
 
-    research = analyze_music_trends(
+    analyze_music_trends(
         source_brief, research_path, country, chart_limit, provider, model,
         timeout=timeout,
     )
