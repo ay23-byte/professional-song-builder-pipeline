@@ -21,3 +21,15 @@ MIDI, note pitches, durations, rests, or lyrics. Hindi lexical stress is not
 guessed. Beat strength is only a metrical estimate and cannot judge syncopation
 or musical feel. Native-speaker review and audition of an actual sung render
 remain necessary.
+
+
+## Meter-aware diagnostics
+
+The report now carries the arrangement's time signature and classifies beat
+positions using the supported meter (2/4, 3/4, 4/4, 6/8, or 12/8). In 6/8 and
+12/8, it recognizes dotted-quarter compound-group pulses; in 3/4 and 4/4, it
+also identifies the simplified secondary strong beat. This avoids applying a
+fixed 4/4 bar grid to every song.
+
+These labels remain metrical estimates, not a complete model of groove,
+syncopation, or natural language prosody.
