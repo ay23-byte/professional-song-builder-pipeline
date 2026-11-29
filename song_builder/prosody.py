@@ -1,4 +1,4 @@
-"""Phrase-aware vocal prosody diagnostics for lyric/melody alignments.
+"""Meter-aware phrase prosody diagnostics for lyric/melody alignments.
 
 The analyzer reports likely review points; it never changes MIDI or claims to
 infer definitive linguistic stress for Hindi or Hinglish.
@@ -6,10 +6,32 @@ infer definitive linguistic stress for Hindi or Hinglish.
 from __future__ import annotations
 
 
-def _beat_strength(beat: float) -> str:
-    phase = beat % 4.0
-    if abs(phase) < 0.08:
+def _meter_quarter_beats(time_signature: str) -> float:
+    try:
+        numerator, denominator = (int(value) for value in time_signature.split("/"))
+        if numerator <= 0 or denominator <= 0:
+            raise ValueError
+        return numerator * 4.0 / denominator
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("time_signature must be a valid numerator/denominator") from exc
+
+
+def _beat_strength(beat: float, time_signature: str = "4/4") -> str:
+    """Classify a beat using the actual bar length and compound-meter grouping."""
+    bar_beats = _meter_quarter_beats(time_signature)
+    phase = beat % bar_beats
+    if abs(phase) < 0.08 or abs(phase - bar_beats) < 0.08:
         return "bar_downbeat"
+    numerator, denominator = (int(value) for value in time_signature.split("/"))
+    if denominator == 8 and numerator in {6, 12}:
+        # Compound meters group eighth notes in threes: dotted-quarter pulses.
+        group = 1.5
+        if abs((phase / group) - round(phase / group)) < 0.08:
+            return "compound_group_beat"
+    elif time_signature == "3/4" and abs(phase - 1.5) < 0.08:
+        return "secondary_strong_beat"
+    elif time_signature == "4/4" and abs(phase - 2.0) < 0.08:
+        return "secondary_strong_beat"
     if abs(phase - round(phase)) < 0.08:
         return "quarter_beat"
     if abs((phase * 2) - round(phase * 2)) < 0.08:
@@ -21,6 +43,8 @@ def analyze_prosody(alignment: dict) -> dict:
     """Score phrase placement and emit transparent, non-destructive diagnostics."""
     if not isinstance(alignment, dict) or not isinstance(alignment.get("lines"), list):
         raise TypeError("alignment must contain a lines list")
+    time_signature = alignment.get("time_signature", "4/4")
+    bar_beats = _meter_quarter_beats(time_signature)
     lines = []
     warnings = []
     all_assignments = []
@@ -33,13 +57,12 @@ def analyze_prosody(alignment: dict) -> dict:
             beat = float(item["beat"])
             duration = float(item["duration_beats"])
             language = str(item.get("language", "unknown"))
-            # Never infer lexical stress from syllable position; accept only explicit annotations.
             stress_hint = (
                 "explicit_primary_stress"
                 if language in {"en", "hi-Latn"} and item.get("is_stressed") is True
                 else "unknown"
             )
-            strength = _beat_strength(beat)
+            strength = _beat_strength(beat, time_signature)
             record = {
                 "word": item.get("word"),
                 "syllable": item.get("syllable"),
@@ -76,8 +99,10 @@ def analyze_prosody(alignment: dict) -> dict:
         })
     return {
         "schema_version": 1,
-        "engine": "phrase_aware_prosody_diagnostics_v1",
+        "engine": "meter_aware_prosody_diagnostics_v2",
         "status": "diagnostics_only",
+        "time_signature": time_signature,
+        "quarter_beats_per_bar": bar_beats,
         "summary": {
             "lines_analyzed": len(lines),
             "syllables_analyzed": len(all_assignments),
@@ -96,7 +121,7 @@ def analyze_prosody(alignment: dict) -> dict:
         "limitations": [
             "Stress warnings are emitted only when explicit is_stressed annotations are supplied; lexical stress is never guessed.",
             "Hindi Devanagari lexical stress and natural prosody are not inferred.",
-            "Beat strength is a metrical estimate and does not account for syncopation, melody, harmony, or genre.",
+            "Meter grouping is a simplified metrical estimate and does not account for syncopation, melody, harmony, or genre.",
             "The report does not change note pitches, durations, rests, lyrics, or MIDI.",
             "A native speaker and an actual sung render are required to judge natural phrasing and pronunciation.",
         ],
