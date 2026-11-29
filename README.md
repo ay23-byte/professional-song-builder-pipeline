@@ -35,6 +35,10 @@ The package preserves `vocal.wav` and `instrumental.wav` as separate stems and c
 
 The OpenUtau exporter does not claim that an unrendered project is a vocal track. Voicebank language support and licensing vary; Hindi/Hinglish pronunciation is not guaranteed.
 
+## Genre-aware arrangement foundation
+
+The deterministic arrangement engine now selects a distinct bass/drum groove profile for pop, rock, hip-hop, rap, EDM, cinematic, lo-fi, ambient, Indian fusion, classical, folk, and R&B. Patterns are normalized to bar length so they remain valid across the supported meters; section energy changes groove velocity and density. These are editable MIDI starting points, not genre-authentic live performances. See [genre groove profiles](docs/GENRE_GROOVES.md).
+
 ## Musical meter support
 
 Arrangements, MIDI time-signature metadata, audio duration, and OpenUtau vocal-score timing now share support for 2/4, 3/4, 4/4, 6/8, and 12/8. See [meter-aware arrangements](docs/METER_AWARE_ARRANGEMENTS.md).
