@@ -6,6 +6,7 @@ import shutil
 from .brief import load_brief
 from .openutau import export_ustx
 from .pipeline import build_song
+from .vocal_preflight import inspect_vocal_readiness
 
 
 def main():
@@ -14,6 +15,8 @@ def main():
     sub.add_parser("doctor")
     validate = sub.add_parser("validate")
     validate.add_argument("--brief", required=True)
+    preflight = sub.add_parser("vocal-preflight")
+    preflight.add_argument("--brief", required=True)
     build = sub.add_parser("build")
     build.add_argument("--brief", required=True)
     build.add_argument("--output", required=True)
@@ -30,6 +33,7 @@ def main():
             "ffmpeg": shutil.which("ffmpeg") or "optional/not found",
             "loudness_mastering": "two-pass EBU R128 available" if shutil.which("ffmpeg") else "bypassed (FFmpeg not found)",
             "openutau_project_export": "available (OpenUtau app and licensed voicebank are separate installs)",
+            "automatic_singing_wav_synthesis": "not implemented; real external vocal WAV required",
         }, indent=2))
     elif args.command == "validate":
         brief = load_brief(args.brief)
@@ -38,6 +42,8 @@ def main():
             "languages": list(brief.effective_languages),
             "duration_seconds": brief.duration_seconds,
         }, indent=2))
+    elif args.command == "vocal-preflight":
+        print(json.dumps(inspect_vocal_readiness(load_brief(args.brief)), indent=2))
     elif args.command == "export-openutau":
         print(json.dumps(export_ustx(
             load_brief(args.brief), args.output, args.singer_id, args.phonemizer,
