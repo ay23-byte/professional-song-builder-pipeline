@@ -75,7 +75,7 @@ concurrency:
 jobs:
   create-song:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 60
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -199,6 +199,7 @@ jobs:
           song-builder "${args[@]}" | tee output/create-song-result.json
 
       - name: Generate full song with HeartMuLa on a free Kaggle GPU
+        timeout-minutes: 50
         if: ${{ inputs.song_type == 'vocal' || inputs.song_type == 'both' }}
         env:
           SONG_DURATION: ${{ inputs.duration_seconds }}
@@ -210,7 +211,9 @@ jobs:
             --lyrics output/song/lyrics.txt \
             --output-dir output/song \
             --run-id "$GITHUB_RUN_ID" \
-            --duration-seconds "$SONG_DURATION"
+            --duration-seconds "$SONG_DURATION" \
+            --max-wait-seconds 2700 \
+            --poll-seconds 30
 
       - name: Write GitHub Actions run summary
         if: always()

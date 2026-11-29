@@ -40,7 +40,12 @@ def open_url_with_retry(
             return urllib.request.urlopen(request, timeout=timeout)
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", errors="replace")[:800]
-            if error.code not in TRANSIENT_HTTP_STATUSES or attempt == attempts - 1:
+            detail_lower = detail.lower()
+            hard_quota_exhaustion = error.code == 429 and any(
+                marker in detail_lower
+                for marker in ("per day", "daily limit", "requests per day", "quota exceeded", "resource_exhausted")
+            )
+            if hard_quota_exhaustion or error.code not in TRANSIENT_HTTP_STATUSES or attempt == attempts - 1:
                 raise RuntimeError(
                     f"{provider} {operation} API returned HTTP {error.code}: {detail}"
                 ) from None

@@ -252,7 +252,7 @@ def _remote_lyrics(brief: SongBrief, provider: str, model: str | None, timeout: 
             # The prompt requests JSON and our strict local schema validator
             # remains the authority before any lyrics are accepted.
             "temperature": 0.55,
-            "max_tokens": 4096,
+            "max_tokens": 8192,
         }
         headers = {"Authorization": f"Bearer {key}"}
     last_response_error = None
@@ -264,7 +264,7 @@ def _remote_lyrics(brief: SongBrief, provider: str, model: str | None, timeout: 
             # truncated completion. Keep the same brief and schema; only make
             # the output request more explicit and allow a little more room.
             if provider == "groq":
-                attempt_body["max_tokens"] = 6000
+                attempt_body["max_tokens"] = 8192
                 attempt_body["temperature"] = 0.25
                 attempt_body["messages"] = [
                     *attempt_body["messages"],

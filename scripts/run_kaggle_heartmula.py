@@ -201,9 +201,14 @@ def main() -> int:
     parser.add_argument("--output-dir")
     parser.add_argument("--run-id")
     parser.add_argument("--duration-seconds", type=int)
-    parser.add_argument("--max-wait-seconds", type=int, default=18000)
-    parser.add_argument("--poll-seconds", type=int, default=60)
+    parser.add_argument("--max-wait-seconds", type=int, default=2700)
+    parser.add_argument("--poll-seconds", type=int, default=30)
     args = parser.parse_args()
+
+    if args.max_wait_seconds < 60:
+        raise SystemExit("max-wait-seconds must be at least 60.")
+    if args.poll_seconds < 15:
+        raise SystemExit("poll-seconds must be at least 15.")
 
     username = os.getenv("KAGGLE_USERNAME", "").strip()
     try:

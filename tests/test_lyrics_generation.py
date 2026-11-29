@@ -380,7 +380,8 @@ def test_groq_retries_empty_completion_once_with_repair_prompt(monkeypatch, tmp_
     assert result["provider"] == "groq"
     assert result["validation"] == "structure_and_language_validated"
     assert len(captured) == 2
-    assert captured[1]["max_tokens"] == 6000
+    assert captured[0]["max_tokens"] == 8192
+    assert captured[1]["max_tokens"] == 8192
     assert "previous response was empty or incomplete" in captured[1]["messages"][-1]["content"]
 
 
