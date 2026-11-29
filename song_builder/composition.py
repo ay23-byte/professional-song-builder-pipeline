@@ -118,7 +118,7 @@ def make_arrangement(brief: SongBrief):
                 "beat": beat_start + fraction * beats_per_bar,
                 "kind": "snare", "velocity": round(82 * section_scale),
             })
-        hat_count = round(groove["hat_subdivisions"] * beats_per_bar / 4)
+        hat_count = 0 if groove["hat_density"] <= 0 else round(groove["hat_subdivisions"] * beats_per_bar / 4)
         for subdivision in range(hat_count):
             if hat_count and subdivision / hat_count > groove["hat_density"]:
                 continue
