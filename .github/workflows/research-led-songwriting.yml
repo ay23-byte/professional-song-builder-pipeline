@@ -1,0 +1,81 @@
+name: Research-led Songwriting
+
+on:
+  workflow_dispatch:
+    inputs:
+      brief:
+        description: Song brief JSON path
+        required: true
+        default: examples/hindi_hinglish_vocal_brief.json
+        type: string
+      provider:
+        description: AI provider
+        required: true
+        default: auto
+        type: choice
+        options:
+          - auto
+          - gemini
+          - groq
+      country:
+        description: Public chart country code
+        required: true
+        default: in
+        type: choice
+        options:
+          - in
+          - us
+          - gb
+          - ca
+          - au
+          - jp
+          - kr
+          - de
+          - fr
+          - br
+          - mx
+      chart_limit:
+        description: Number of chart entries (1-100)
+        required: true
+        default: "25"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  research-and-write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Song Builder
+        run: python -m pip install .
+      - name: Validate chart limit
+        shell: bash
+        run: |
+          if ! [[ "${{ inputs.chart_limit }}" =~ ^[0-9]+$ ]] || (( ${{ inputs.chart_limit }} < 1 || ${{ inputs.chart_limit }} > 100 )); then
+            echo "chart_limit must be an integer from 1 to 100"
+            exit 1
+          fi
+      - name: Research and write original lyrics
+        run: |
+          mkdir -p output/song
+          song-builder research-and-write \
+            --brief "${{ inputs.brief }}" \
+            --output output/song/lyrics.txt \
+            --research-output output/song/music_research_report.json \
+            --provider "${{ inputs.provider }}" \
+            --country "${{ inputs.country }}" \
+            --limit "${{ inputs.chart_limit }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: research-led-songwriting
+          path: output/song/
+          if-no-files-found: error
