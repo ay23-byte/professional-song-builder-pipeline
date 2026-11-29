@@ -48,7 +48,7 @@ def build_song(brief, output, vocal_wav=None, singing_renderer=None,
         )
         prosody_report = analyze_prosody(lyric_alignment)
         (out / "prosody_report.json").write_text(
-            json.dumps(prosody_report, ensure_ascii=False, indent=2) + "\\\\n",
+            json.dumps(prosody_report, ensure_ascii=False, indent=2) + "\\n",
             encoding="utf-8",
         )
     audio_report = render_instrumental_wav(
