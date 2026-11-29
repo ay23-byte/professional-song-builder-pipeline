@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from .api_resilience import is_transient_provider_error, open_url_with_retry
+from .api_resilience import call_with_auto_fallback, open_url_with_retry
 from .brief import SongBrief
 from .lyrics import parse_lyric_entries
 
@@ -308,15 +308,14 @@ def generate_lyrics(
     if timeout < 1:
         raise ValueError("timeout must be a positive number of seconds")
     if provider in {"gemini", "groq"}:
-        try:
-            result = _remote_lyrics(brief, provider, model, timeout, research_context)
-        except RuntimeError as error:
-            if not (
-                auto_requested and provider == "gemini"
-                and os.getenv("GROQ_API_KEY") and is_transient_provider_error(error)
-            ):
-                raise
-            result = _remote_lyrics(brief, "groq", None, timeout, research_context)
+        initial_provider = provider
+
+        def request_lyrics(candidate: str) -> dict:
+            candidate_model = model if candidate == initial_provider else None
+            return _remote_lyrics(brief, candidate, candidate_model, timeout, research_context)
+
+        provider, result = call_with_auto_fallback(initial_provider, auto_requested, request_lyrics)
+
         target = Path(output)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(result["lyrics"] + "\n", encoding="utf-8")
