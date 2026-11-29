@@ -121,13 +121,15 @@ The markers are removed from the sung text and passed as per-entry language meta
 
 This provides language-aware lyric segmentation, not a Hindi phoneme model or a bundled singing voice. Actual pronunciation depends on the installed renderer and voicebank; the project does not claim automatic Hindi/Hinglish singing until an actual rendered vocal has passed listening tests.
 
-## Genre-aware arrangement foundation
+## Chord-aware melody and genre-aware arrangement
 
-The deterministic arrangement engine now selects a distinct bass/drum groove profile for pop, rock,
-hip-hop, rap, EDM, cinematic, lo-fi, ambient, Indian fusion, classical, folk, and R&B. Patterns are
-normalized to bar length so they remain valid across the supported meters; section energy changes
-groove velocity and density. These are editable MIDI starting points, not genre-authentic live
-performances. See docs/GENRE_GROOVES.md.
+The arrangement engine selects genre-aware bass/drum grooves and now creates a phrase-aware lead
+melody. A four-bar contour recurs as a motif, strong beats target chord tones, weaker beats use
+scale-step passing notes, and choruses lift the melody by an octave. Mood, key, meter, and song
+sections shape the result. The arrangement JSON records the composition method and harmonic roles.
+This is a deterministic, editable composition draft, not a learned AI composer or a recording of
+real instruments. See [melody composition](docs/MELODY_COMPOSITION.md) and
+[genre grooves](docs/GENRE_GROOVES.md).
 
 ## Musical meter support
 
