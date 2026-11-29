@@ -21,6 +21,7 @@ from .soundfont_test import run_soundfont_test
 from .track_mixing import mix_openutau_language_tracks
 from .vocal_audio_qa import inspect_vocal_audio
 from .vocal_preflight import inspect_vocal_readiness
+from .workflow import create_song
 
 
 def main():
@@ -105,6 +106,21 @@ def main():
     audio_check = sub.add_parser("vocal-audio-check")
     audio_check.add_argument("--wav", required=True, help="rendered PCM16 vocal WAV")
     audio_check.add_argument("--expected-duration", type=float, help="optional arrangement duration in seconds")
+    create = sub.add_parser(
+        "create-song",
+        help="research, direct, write, compose and render or prepare one original song",
+    )
+    create.add_argument("--brief", required=True)
+    create.add_argument("--output", required=True)
+    create.add_argument("--provider", choices=["auto", "gemini", "groq", "local"], default="auto")
+    create.add_argument("--model", help="optional model override")
+    create.add_argument("--country", default="in")
+    create.add_argument("--chart-limit", type=int, default=25)
+    create.add_argument("--timeout", type=int, default=90)
+    create.add_argument("--singer-registry", help="optional singer profile registry for OpenUtau score preparation")
+    create.add_argument("--singer-profile", help="selected OpenUtau singer profile ID")
+    create.add_argument("--check-voicebank-paths", action="store_true")
+    create.add_argument("--singing-renderer", help="external real singing renderer command template")
     build = sub.add_parser("build")
     build.add_argument("--brief", required=True)
     build.add_argument("--output", required=True)
@@ -208,6 +224,16 @@ def main():
                 "next_step": "Review lyrics, then compose/align and render with a compatible real singing engine.",
             }, indent=2, ensure_ascii=False))
         except (FileNotFoundError, RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
+    elif args.command == "create-song":
+        try:
+            print(json.dumps(create_song(
+                args.brief, args.output, args.provider, args.model,
+                args.country, args.chart_limit, args.timeout,
+                args.singer_registry, args.singer_profile,
+                args.check_voicebank_paths, args.singing_renderer,
+            ), indent=2, ensure_ascii=False))
+        except (FileNotFoundError, RuntimeError, ValueError, TypeError) as exc:
             parser.error(str(exc))
     elif args.command == "music-director":
         try:
