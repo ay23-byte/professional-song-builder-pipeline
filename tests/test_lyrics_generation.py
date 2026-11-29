@@ -324,3 +324,23 @@ def test_groq_request_avoids_server_side_json_mode(monkeypatch, tmp_path):
     assert "response_format" not in captured["body"]
     assert result["provider"] == "groq"
     assert result["validation"] == "structure_and_language_validated"
+
+
+def test_auto_fallback_does_not_retry_primary_after_daily_quota_exhaustion(monkeypatch):
+    from song_builder.api_resilience import call_with_auto_fallback
+
+    monkeypatch.setenv("GROQ_API_KEY", "groq-test")
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
+    calls = []
+
+    def operation(provider):
+        calls.append(provider)
+        if provider == "gemini":
+            raise RuntimeError(
+                "Gemini API returned HTTP 429 RESOURCE_EXHAUSTED: free tier daily quota exceeded"
+            )
+        raise RuntimeError("Groq returned HTTP 400 json_validate_failed")
+
+    with pytest.raises(RuntimeError, match="All configured AI providers failed"):
+        call_with_auto_fallback("gemini", True, operation)
+    assert calls == ["gemini", "groq"]
