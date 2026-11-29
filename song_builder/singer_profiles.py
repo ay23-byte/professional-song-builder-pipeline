@@ -120,11 +120,13 @@ def inspect_singer_profiles(
     registry = load_singer_registry(registry_path)
     profiles = registry["profiles"]
     if profile_id:
+        selected_profile = next((item for item in profiles if item["id"] == profile_id), None)
+        if selected_profile is None:
+            raise ValueError(f"unknown singer profile {profile_id!r}")
         resolved = resolve_singer_profile(
             registry_path, profile_id, requested_languages or
-            tuple(item["language"] for item in next(
-                profile for profile in profiles if profile["id"] == profile_id
-            )["tracks"]), check_voicebank_paths,
+            tuple(item["language"] for item in selected_profile["tracks"]),
+            check_voicebank_paths,
         )
         selected = [resolved]
     else:
