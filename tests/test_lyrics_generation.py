@@ -164,7 +164,7 @@ def test_auto_provider_prefers_gemini_when_both_keys_exist(monkeypatch, tmp_path
     monkeypatch.setenv("GROQ_API_KEY", "groq-test")
     captured = {}
 
-    def fake_remote(brief, provider, model, timeout):
+    def fake_remote(brief, provider, model, timeout, research_context=None):
         captured["provider"] = provider
         return {"lyrics": "[Verse 1]\\nA complete lyric draft for this test with enough words",
                 "provider": provider}
@@ -175,3 +175,94 @@ def test_auto_provider_prefers_gemini_when_both_keys_exist(monkeypatch, tmp_path
     )
     assert captured["provider"] == "gemini"
     assert result["provider"] == "gemini"
+
+
+def _research_report():
+    return {
+        "schema_version": 1,
+        "generated_at_utc": "2026-11-29T10:00:00+00:00",
+        "source": "Apple Music public RSS chart",
+        "country": "in",
+        "tracks": [
+            {"rank": 1, "title": "Reference Track Name", "artist": "Reference Artist"}
+        ],
+        "analysis": {
+            "trend_summary": "The snapshot is metadata only and suggests varied pop subgenres.",
+            "common_patterns": ["Several chart entries carry pop genre labels."],
+            "lyric_storytelling_patterns": ["Insufficient lyric evidence without listening notes."],
+            "arrangement_patterns": ["A restrained verse-to-large-chorus arc is a hypothesis, not an observation."],
+            "recommended_direction": ["Write a fresh story about choosing hope after a difficult separation."],
+            "originality_guardrails": ["Do not reuse any reference hook, lyric, melody, or artist identity."],
+            "confidence_limitations": ["Chart rank is a snapshot; no audio or lyrics were analyzed."],
+        },
+        "evidence_boundary": "Chart metadata only; no audio or copyrighted lyrics were fetched.",
+    }
+
+
+def test_load_research_context_uses_aggregate_findings_not_reference_track_names(tmp_path):
+    from song_builder.lyrics_generation import _prompt_for, load_research_context
+
+    path = tmp_path / "music_research_report.json"
+    path.write_text(json.dumps(_research_report()), encoding="utf-8")
+    context = load_research_context(path)
+    prompt = _prompt_for(_brief(), context)
+    assert "choosing hope after a difficult separation" in prompt
+    assert "Reference Track Name" not in prompt
+    assert "Reference Artist" not in prompt
+    assert "metadata-only evidence" in prompt
+    assert context["chart_entries_analyzed"] == 1
+
+
+def test_load_research_context_rejects_invalid_schema(tmp_path):
+    from song_builder.lyrics_generation import load_research_context
+
+    path = tmp_path / "bad-report.json"
+    path.write_text(json.dumps({"schema_version": 99}), encoding="utf-8")
+    with pytest.raises(ValueError, match="schema_version 1"):
+        load_research_context(path)
+
+
+def test_generate_lyrics_records_research_provenance(monkeypatch, tmp_path):
+    from song_builder import lyrics_generation
+
+    report = tmp_path / "music_research_report.json"
+    report.write_text(json.dumps(_research_report()), encoding="utf-8")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    captured = {}
+
+    def fake_remote(brief, provider, model, timeout, research_context=None):
+        captured["context"] = research_context
+        return {
+            "lyrics": "[Verse 1]\\nA new beginning starts tonight",
+            "provider": provider,
+            "model": model or "test-model",
+        }
+
+    monkeypatch.setattr(lyrics_generation, "_remote_lyrics", fake_remote)
+    output = tmp_path / "lyrics.txt"
+    result = generate_lyrics(
+        _brief(), output, provider="gemini", research_report=report,
+    )
+    assert captured["context"]["recommended_direction"] == [
+        "Write a fresh story about choosing hope after a difficult separation."
+    ]
+    assert result["research_influence"]["used"] is True
+    assert result["research_influence"]["chart_entries_analyzed"] == 1
+    sidecar = json.loads(output.with_suffix(".txt.json").read_text(encoding="utf-8"))
+    assert sidecar["research_influence"]["country"] == "in"
+
+
+def test_generate_lyrics_rejects_bad_research_before_provider_call(monkeypatch, tmp_path):
+    from song_builder import lyrics_generation
+
+    report = tmp_path / "bad.json"
+    report.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(
+        lyrics_generation, "_remote_lyrics",
+        lambda *args, **kwargs: pytest.fail("provider must not be called"),
+    )
+    with pytest.raises(ValueError, match="schema_version 1"):
+        generate_lyrics(
+            _brief(), tmp_path / "lyrics.txt", provider="gemini",
+            research_report=report,
+        )

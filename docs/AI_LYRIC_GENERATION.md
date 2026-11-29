@@ -98,3 +98,19 @@ billing or intentionally call a paid model. Check your provider dashboard before
 Cloud requests send the song brief and prompt to the selected provider. Check its data
 handling terms before sending private or unpublished lyrics. The output is still only
 a structured lyric draft; no melody, phonemes, or actual singing audio is generated.
+
+
+## Use music research as songwriting guidance
+
+A prior evidence-aware report can be supplied directly to lyric generation:
+
+```powershell
+song-builder generate-lyrics --brief examples/hindi_hinglish_vocal_brief.json --output output/new-song/lyrics.txt --provider gemini --research-report output/new-song/music_research_report.json
+```
+
+The report is schema-validated before any model request. The lyric prompt receives only aggregate
+trend findings, broad creative direction, and evidence limitations; raw chart track titles and
+artist names are intentionally excluded. The JSON lyric sidecar records the research provenance
+and creative direction that informed the draft. For a single command that fetches a fresh chart,
+analyzes it, and writes lyrics, use `song-builder research-and-write`. See
+[Research-led songwriting](RESEARCH_DRIVEN_SONGWRITING.md).

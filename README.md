@@ -31,11 +31,14 @@ ollama serve
 song-builder generate-lyrics --brief examples/ai_lyrics_brief.json --output output/new-song/lyrics.txt
 ```
 
-The command writes `lyrics.txt` and a JSON validation sidecar. It supports Hindi,
-English and Hinglish language markers when requested by the brief. Review generated
-lyrics before score export. This feature generates lyrics only; it does not create
-melodies, phonemes, singing audio, or verify pronunciation. See
-[local AI lyric generation](docs/AI_LYRIC_GENERATION.md).
+The integrated command first fetches the current India Apple Music public chart, asks Gemini/Groq
+for an evidence-aware trend report, then passes only the validated high-level creative direction
+into the lyric-writing prompt. It writes `lyrics.txt`, `lyrics.txt.json`, and
+`music_research_report.json`. It supports Hindi, English and Hinglish language markers.
+Use `generate-lyrics --research-report output/new-song/music_research_report.json` to reuse a
+previous report without fetching the chart again. This stage creates lyrics only: it does not
+compose a melody, generate phonemes, synthesize singing, or verify pronunciation. See
+[research-led songwriting](docs/RESEARCH_DRIVEN_SONGWRITING.md).
 
 ## Vocal and paired vocal/instrumental workflow
 
@@ -289,3 +292,20 @@ to customize the analysis. The free Apple Music RSS chart provides metadata only
 report does not pretend to have listened to songs or read their lyrics. User-supplied
 listening notes can support deeper script/storytelling comparisons. See
 [Music trend research](docs/MUSIC_TREND_RESEARCH.md).
+
+
+## One-command research-led songwriting
+
+Run the complete research-to-lyrics stage with the cloud keys configured as environment variables
+(or GitHub Actions secrets):
+
+```powershell
+$env:GEMINI_API_KEY = "your-key"
+song-builder research-and-write --brief examples/hindi_hinglish_vocal_brief.json --output output/new-song/lyrics.txt --provider auto
+```
+
+The command stores the research snapshot and report beside the lyric output by default. Choose
+`--country us`, `--limit 50`, `--provider groq`, or `--reference-notes notes.txt` as needed.
+The report's artist and track listings are not copied into the lyric prompt; only aggregate,
+evidence-bounded findings and original creative direction are used. See
+[the integrated workflow guide](docs/RESEARCH_DRIVEN_SONGWRITING.md).

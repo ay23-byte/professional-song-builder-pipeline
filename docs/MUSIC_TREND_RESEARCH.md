@@ -32,3 +32,19 @@ provider/model, evidence limitations, originality guardrails and recommended
 creative direction. A chart snapshot is not a complete market survey or proof of
 long-term popularity. AI analysis is advisory and should be reviewed before lyrics
 are generated.
+
+
+## Feed research into the lyric writer
+
+After producing the report, pass it to `generate-lyrics` with `--research-report`, or run both
+stages together using `research-and-write`:
+
+```powershell
+song-builder research-and-write --brief examples/hindi_hinglish_vocal_brief.json --output output/new-song/lyrics.txt --provider auto
+```
+
+The integration validates the report schema and forwards only its aggregate analysis and
+originality guidance—not raw reference song or artist names—to the lyric prompt. The generated
+lyric sidecar records which research snapshot informed the draft. This is research-guided
+original songwriting, not artist imitation or a claim that the pipeline listened to chart audio.
+See [Research-led songwriting](RESEARCH_DRIVEN_SONGWRITING.md).
