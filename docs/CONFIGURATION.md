@@ -1,6 +1,6 @@
 # Configuration
 
-The default build is offline and requires no API key.
+The default build is offline and requires no API key. NumPy is installed as a runtime dependency for stereo CPU rendering.
 
 - Install tests with pip install -e '.[dev]'.
 - Install optional audio integrations with pip install -e '.[audio]'.
