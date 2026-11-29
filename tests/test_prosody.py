@@ -53,3 +53,44 @@ def test_prosody_flags_short_phrase_ending_without_modifying_alignment():
 def test_prosody_rejects_invalid_alignment():
     with pytest.raises(TypeError, match="lines list"):
         analyze_prosody({})
+
+
+def test_prosody_uses_three_four_bar_length_and_downbeat():
+    report = analyze_prosody({
+        "time_signature": "3/4",
+        "lines": [{"line": 1, "assignments": [{
+            "word": "one", "syllable": "one", "language": "en",
+            "beat": 3.0, "duration_beats": 1.0, "midi_note": 60,
+        }]}],
+    })
+    assert report["time_signature"] == "3/4"
+    assert report["quarter_beats_per_bar"] == 3.0
+    assert report["lines"][0]["assignments"][0]["beat_strength"] == "bar_downbeat"
+
+
+def test_prosody_recognizes_compound_six_eight_group_pulse():
+    report = analyze_prosody({
+        "time_signature": "6/8",
+        "lines": [{"line": 1, "assignments": [{
+            "word": "rise", "syllable": "rise", "language": "en",
+            "beat": 1.5, "duration_beats": 1.0, "midi_note": 67,
+        }]}],
+    })
+    assert report["quarter_beats_per_bar"] == 3.0
+    assert report["lines"][0]["assignments"][0]["beat_strength"] == "compound_group_beat"
+
+
+def test_prosody_recognizes_second_compound_pulse_in_twelve_eight():
+    report = analyze_prosody({
+        "time_signature": "12/8",
+        "lines": [{"line": 1, "assignments": [{
+            "word": "shine", "syllable": "shine", "language": "en",
+            "beat": 4.5, "duration_beats": 1.0, "midi_note": 69,
+        }]}],
+    })
+    assert report["lines"][0]["assignments"][0]["beat_strength"] == "compound_group_beat"
+
+
+def test_prosody_rejects_invalid_meter():
+    with pytest.raises(ValueError, match="time_signature"):
+        analyze_prosody({"time_signature": "fast", "lines": []})
