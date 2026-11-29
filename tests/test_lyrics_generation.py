@@ -164,7 +164,7 @@ def test_auto_provider_prefers_gemini_when_both_keys_exist(monkeypatch, tmp_path
     monkeypatch.setenv("GROQ_API_KEY", "groq-test")
     captured = {}
 
-    def fake_remote(brief, provider, model, timeout):
+    def fake_remote(brief, provider, model, timeout, research_context=None):
         captured["provider"] = provider
         return {"lyrics": "[Verse 1]\\nA complete lyric draft for this test with enough words",
                 "provider": provider}
