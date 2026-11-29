@@ -114,7 +114,6 @@ def singing_engine_report(brief: SongBrief | None = None, host_profile: dict | N
             ],
             "source": "https://github.com/multimodal-art-projection/YuE",
         },
-    ,
         {
             "id": "tcsinger2",
             "engine": "TCSinger 2",
@@ -125,7 +124,7 @@ def singing_engine_report(brief: SongBrief | None = None, host_profile: dict | N
             "host_fit": "not-a-verified-fit-without-cuda",
             "language_support": "multilingual research model; exact Hindi/Hinglish checkpoint coverage must be verified",
             "requested_language_fit": "unverified-for-Hindi-Hinglish",
-            "automatic_pipeline_ready": false,
+            "automatic_pipeline_ready": False,
             "blockers": [
                 "Requires trained checkpoint, matching configuration, VAE, encoders, vocoder and prepared manifest; quick start does not supply a ready general checkpoint.",
                 "Official quick start specifies CUDA 12.1; no verified Intel Iris Xe or CPU path is documented.",
