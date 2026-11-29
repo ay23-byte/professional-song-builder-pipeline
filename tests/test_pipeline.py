@@ -276,6 +276,7 @@ def test_instrumental_build_reports_mastering_stage(tmp_path):
 
 def test_mastering_fallback_copies_premaster_and_reports_bypass(tmp_path, monkeypatch):
     import shutil
+
     from song_builder.mastering import master_wav
 
     source = tmp_path / "premaster.wav"
@@ -292,6 +293,7 @@ def test_two_pass_mastering_uses_measured_loudnorm_values(tmp_path, monkeypatch)
     import json
     import shutil
     from types import SimpleNamespace
+
     from song_builder.mastering import master_wav
 
     source = tmp_path / "premaster.wav"
