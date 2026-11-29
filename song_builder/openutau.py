@@ -164,7 +164,7 @@ def export_ustx(
     yaml = YAML(typ="rt")
     yaml.version = (1, 2)
     yaml.allow_unicode = True
-    with target.open("w", encoding="utf-8", newline="\\n") as stream:
+    with target.open("w", encoding="utf-8", newline="\n") as stream:
         yaml.dump(project, stream)
     return {
         "project": str(target),
