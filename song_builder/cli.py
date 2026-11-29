@@ -6,6 +6,7 @@ import shutil
 from .brief import load_brief
 from .openutau import export_ustx
 from .openutau_bundle import prepare_openutau_bundle
+from .openutau_preflight import inspect_openutau_installation
 from .pipeline import build_song
 from .pronunciation import inspect_pronunciation_coverage
 from .singing_engines import singing_engine_report
@@ -27,6 +28,9 @@ def main():
     pronunciation.add_argument("--lexicon", required=True, help="user-authored version-1 JSON pronunciation lexicon")
     engines = sub.add_parser("singing-engines")
     engines.add_argument("--brief", help="optional song brief for requested-language fit analysis")
+    openutau_check = sub.add_parser("openutau-preflight")
+    openutau_check.add_argument("--app-path", help="optional path to OpenUtau.exe or app bundle")
+    openutau_check.add_argument("--singers-dir", help="optional OpenUtau Singers directory")
     audio_check = sub.add_parser("vocal-audio-check")
     audio_check.add_argument("--wav", required=True, help="rendered PCM16 vocal WAV")
     audio_check.add_argument("--expected-duration", type=float, help="optional arrangement duration in seconds")
@@ -98,6 +102,8 @@ def main():
     elif args.command == "singing-engines":
         brief = load_brief(args.brief) if args.brief else None
         print(json.dumps(singing_engine_report(brief), indent=2, ensure_ascii=False))
+    elif args.command == "openutau-preflight":
+        print(json.dumps(inspect_openutau_installation(args.app_path, args.singers_dir), indent=2, ensure_ascii=False))
     elif args.command == "vocal-audio-check":
         if args.expected_duration is not None and args.expected_duration <= 0:
             parser.error("--expected-duration must be positive")
