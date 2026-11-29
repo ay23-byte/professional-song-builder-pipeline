@@ -20,7 +20,7 @@ def build_song(brief, output):
     arrangement = make_arrangement(brief)
     save_arrangement(arrangement, out / "arrangement.json")
     write_midi(arrangement, out / "arrangement.mid")
-    audio_report = render_instrumental_wav(arrangement, out / "instrumental.wav")
+    audio_report = render_instrumental_wav(arrangement, out / "instrumental.wav", midi_path=out / "arrangement.mid")
     (out / "lyrics.txt").write_text(
         "[Instrumental]\nNo vocal track was generated.\n", encoding="utf-8"
     )
