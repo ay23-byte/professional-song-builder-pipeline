@@ -165,6 +165,10 @@ jobs:
           print("Validated song brief. API keys are present; values are not printed.")
           PY
 
+      - name: Preflight Kaggle authentication before AI generation
+        if: ${{ inputs.song_type == 'vocal' || inputs.song_type == 'both' }}
+        run: python scripts/run_kaggle_heartmula.py --preflight-only
+
       - name: Research, direct, write, compose and prepare/render
         env:
           SONG_PROVIDER: ${{ inputs.provider }}

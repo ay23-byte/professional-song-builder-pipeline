@@ -77,8 +77,16 @@ def _extract_json(content: str) -> dict:
         text = re.sub(r"\s*\`\`\`$", "", text)
     try:
         result = json.loads(text)
-    except json.JSONDecodeError as error:
-        raise RuntimeError(f"local model returned invalid JSON: {error}") from error
+    except json.JSONDecodeError:
+        # Some providers wrap otherwise-valid JSON in a short preamble. Extract
+        # the outermost object, but still validate its complete schema below.
+        start, end = text.find("{"), text.rfind("}")
+        if start < 0 or end <= start:
+            raise RuntimeError("model returned no complete JSON object") from None
+        try:
+            result = json.loads(text[start:end + 1])
+        except json.JSONDecodeError as error:
+            raise RuntimeError(f"model returned invalid JSON: {error}") from error
     if not isinstance(result, dict):
         raise TypeError("local model response must be a JSON object")
     return result
@@ -238,9 +246,13 @@ def _remote_lyrics(brief: SongBrief, provider: str, model: str | None, timeout: 
                 {"role": "system", "content": "Follow the structured JSON songwriting format exactly."},
                 {"role": "user", "content": prompt},
             ],
-            "temperature": 0.85,
+            # Do not force Groq's server-side json_object validator here. Some
+            # model responses trigger HTTP 400 json_validate_failed with an
+            # empty failed_generation, leaving no content for local recovery.
+            # The prompt requests JSON and our strict local schema validator
+            # remains the authority before any lyrics are accepted.
+            "temperature": 0.55,
             "max_tokens": 4096,
-            "response_format": {"type": "json_object"},
         }
         headers = {"Authorization": f"Bearer {key}"}
     request = urllib.request.Request(
