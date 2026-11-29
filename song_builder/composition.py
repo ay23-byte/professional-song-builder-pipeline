@@ -5,6 +5,7 @@ import struct
 from pathlib import Path
 
 from .brief import SongBrief
+from .grooves import groove_for_genre
 
 NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 MAJOR = [0, 2, 4, 5, 7, 9, 11]
@@ -50,6 +51,7 @@ def make_arrangement(brief: SongBrief):
     duration = bars * beats_per_bar * 60 / brief.bpm
     chords, melody, bass, pad, drums, sections = [], [], [], [], [], []
     progression = PROGRESSIONS[brief.mood]
+    groove = groove_for_genre(brief.genre)
     for bar in range(bars):
         section = _section_for_bar(bar, bars)
         sections.append({"bar": bar, "name": section})
@@ -76,38 +78,62 @@ def make_arrangement(brief: SongBrief):
                 "velocity": 72 if section == "verse" else 88,
             })
 
-        midpoint = beats_per_bar / 2
-        bass.append({
-            "beat": beat_start, "note": 36 + root + scale[degree],
-            "duration_beats": max(0.5, midpoint - 0.1), "velocity": 86,
-        })
-        bass.append({
-            "beat": beat_start + midpoint, "note": 36 + root + scale[(degree + 4) % 7],
-            "duration_beats": max(0.5, beats_per_bar - midpoint - 0.1), "velocity": 72,
-        })
+        # Genre profiles use normalized bar positions, so grooves scale to all supported meters.
+        for index, fraction in enumerate(groove["bass"]):
+            next_fraction = groove["bass"][index + 1] if index + 1 < len(groove["bass"]) else 1.0
+            bass_note = scale[degree] if index % 2 == 0 else scale[(degree + 4) % 7]
+            bass_octave = 12 if index == 2 else 0
+            bass.append({
+                "beat": beat_start + fraction * beats_per_bar,
+                "note": 36 + root + bass_note + bass_octave,
+                "duration_beats": max(0.25, (next_fraction - fraction) * beats_per_bar - 0.08),
+                "velocity": 88 if section in {"chorus", "final_chorus"} else 76,
+            })
 
         pad_notes = [note + (12 if section in {"chorus", "final_chorus"} else 0) for note in chord_notes]
+        pad_velocity = 54 if section in {"chorus", "final_chorus"} else 42
+        if section in {"intro", "outro", "bridge"}:
+            pad_velocity -= 8
         for note in pad_notes:
             pad.append({
                 "beat": beat_start, "note": note,
-                "duration_beats": max(0.5, beats_per_bar - 0.12), "velocity": 48,
+                "duration_beats": max(0.5, beats_per_bar - 0.12), "velocity": pad_velocity,
             })
 
-        if not (section == "bridge" and bar % 2 == 0):
-            drums.append({"beat": beat_start, "kind": "kick", "velocity": 100})
-        snare_beat = beat_start + (beats_per_bar / 2)
-        drums.append({"beat": snare_beat, "kind": "snare", "velocity": 82})
-        # Eighth-note hi-hats work in simple and compound meters.
-        eighth_count = round(beats_per_bar * 2)
-        for subdivision in range(eighth_count):
+        # Section density and velocity create a controlled energy arc.
+        section_scale = 0.65 if section in {"intro", "outro"} else 1.0
+        if section == "bridge":
+            section_scale = 0.55
+        elif section in {"chorus", "final_chorus"}:
+            section_scale = 1.12
+        for fraction in groove["kick"]:
+            if section == "bridge" and bar % 2 == 0:
+                continue
             drums.append({
-                "beat": beat_start + subdivision * 0.5,
-                "kind": "hat", "velocity": 38 if subdivision % 2 == 0 else 27,
+                "beat": beat_start + fraction * beats_per_bar,
+                "kind": "kick", "velocity": round(100 * section_scale),
+            })
+        for fraction in groove["snare"]:
+            drums.append({
+                "beat": beat_start + fraction * beats_per_bar,
+                "kind": "snare", "velocity": round(82 * section_scale),
+            })
+        hat_count = 0 if groove["hat_density"] <= 0 else round(groove["hat_subdivisions"] * beats_per_bar / 4)
+        for subdivision in range(hat_count):
+            if hat_count and subdivision / hat_count > groove["hat_density"]:
+                continue
+            if section in {"intro", "outro", "bridge"} and subdivision % 2:
+                continue
+            drums.append({
+                "beat": beat_start + subdivision * beats_per_bar / max(1, hat_count),
+                "kind": "hat",
+                "velocity": round((38 if subdivision % 2 == 0 else 27) * section_scale),
             })
     return {
         "title": brief.title, "bpm": brief.bpm, "bars": bars,
         "time_signature": brief.time_signature,
         "quarter_beats_per_bar": beats_per_bar,
+        "groove_profile": brief.genre,
         "duration_seconds": duration, "sections": sections, "chords": chords,
         "tracks": {"lead": melody, "bass": bass, "pad": pad, "drums": drums},
         "melody": melody,

@@ -222,3 +222,43 @@ def test_openutau_exports_matching_meter_and_duration(meter, numerator, denomina
     arrangement = make_arrangement(brief)
     expected_ticks = round(arrangement["bars"] * arrangement["quarter_beats_per_bar"] * 480)
     assert project["voice_parts"][0]["duration"] == expected_ticks
+
+
+
+@pytest.mark.parametrize("genre", [
+    "pop", "rock", "hip-hop", "rap", "edm", "cinematic", "lofi",
+    "ambient", "indian-fusion", "classical", "folk", "r-and-b",
+])
+def test_genre_grooves_are_meter_safe_and_reported(genre):
+    brief = SongBrief(title=f"{genre} groove", genre=genre, duration_seconds=60, time_signature="6/8")
+    arrangement = make_arrangement(brief)
+    assert arrangement["groove_profile"] == genre
+    bar_beats = arrangement["quarter_beats_per_bar"]
+    for track_name in ("lead", "bass", "pad"):
+        for event in arrangement["tracks"][track_name]:
+            assert 0 <= event["beat"] < arrangement["bars"] * bar_beats
+            assert event["duration_beats"] > 0
+    for event in arrangement["tracks"]["drums"]:
+        assert 0 <= event["beat"] < arrangement["bars"] * bar_beats
+        assert event["kind"] in {"kick", "snare", "hat"}
+
+
+def test_genre_profiles_produce_distinct_rhythmic_signatures():
+    pop = make_arrangement(SongBrief(title="Pop", genre="pop", duration_seconds=60))
+    edm = make_arrangement(SongBrief(title="EDM", genre="edm", duration_seconds=60))
+    ambient = make_arrangement(SongBrief(title="Ambient", genre="ambient", duration_seconds=60))
+    pop_kicks = [event["beat"] for event in pop["tracks"]["drums"] if event["kind"] == "kick"]
+    edm_kicks = [event["beat"] for event in edm["tracks"]["drums"] if event["kind"] == "kick"]
+    ambient_drums = ambient["tracks"]["drums"]
+    assert pop_kicks != edm_kicks
+    assert ambient_drums == []
+
+
+def test_chorus_has_stronger_groove_than_intro():
+    arrangement = make_arrangement(SongBrief(title="Dynamic arc", duration_seconds=360, genre="pop"))
+    intro_kicks = [event["velocity"] for event in arrangement["tracks"]["drums"]
+                   if event["kind"] == "kick" and arrangement["sections"][int(event["beat"] // 4)]["name"] == "intro"]
+    chorus_kicks = [event["velocity"] for event in arrangement["tracks"]["drums"]
+                    if event["kind"] == "kick" and arrangement["sections"][int(event["beat"] // 4)]["name"] in {"chorus", "final_chorus"}]
+    assert intro_kicks and chorus_kicks
+    assert max(chorus_kicks) > max(intro_kicks)
