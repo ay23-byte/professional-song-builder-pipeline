@@ -141,3 +141,24 @@ song-builder export-openutau --brief examples/hindi_hinglish_vocal_brief.json --
 ```
 
 Every language used by the lyric must have a compatible installed singer and phonemizer. This creates an editable score only; it does not provide those voicebanks or automatically synthesize a vocal WAV. See [the OpenUtau mixed-language workflow](docs/OPENUTAU_SINGING_BRIDGE.md#mixed-hindi-english-hinglish-tracks).
+
+
+## User-authored pronunciation lexicon (preflight)
+
+For Hindi, English, or Hinglish words that need a specific voicebank pronunciation, copy
+`examples/pronunciation_lexicon.example.json` and replace every placeholder with aliases
+that actually exist in your installed voicebank. Then check exact word coverage:
+
+```bash
+song-builder pronunciation-check --brief examples/hindi_hinglish_vocal_brief.json --lexicon my-pronunciation-lexicon.json
+```
+
+The report lists matched and missing lyric entries by language, including the phoneme aliases
+you supplied. Matching is exact and language-scoped; there is no guessed transliteration,
+syllabification, or automatic phoneme generation. Sustain entries (`+`) are skipped.
+
+**Important:** this is a pronunciation preparation and coverage report, not an OpenUtau
+phonemizer. It does not inject unverified phoneme overrides into USTX. Confirm each alias
+against the selected voicebank, enter/review phonemes in OpenUtau, render a real WAV, and
+audition it. A complete lexicon report means every lyric entry has a user-supplied mapping;
+it does not prove that the voicebank can sing it correctly.
