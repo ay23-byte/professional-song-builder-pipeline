@@ -184,7 +184,7 @@ def main() -> int:
         print(f"Submitting private Kaggle GPU kernel: {kernel_id}", flush=True)
         pushed = run([
             "kaggle", "kernels", "push", "-p", str(work),
-            "--accelerator", "NvidiaTeslaP100", "--timeout", str(args.max_wait_seconds),
+            "--accelerator", "NvidiaTeslaT4", "--timeout", str(args.max_wait_seconds),
         ])
         print(pushed[-6000:], flush=True)
 
