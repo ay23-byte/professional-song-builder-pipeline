@@ -163,6 +163,25 @@ def clean_lyrics_for_heartmula(lyrics: str) -> str:
     return "\n".join(cleaned_lines).strip()
 
 
+def extract_kernel_id(push_output: str, fallback_kernel_id: str) -> str:
+    """Use Kaggle's canonical notebook URL slug after a successful push."""
+    matches = re.findall(
+        r"https?://(?:www\.)?kaggle\.com/code/([A-Za-z0-9_-]+)/([A-Za-z0-9_-]+)",
+        push_output,
+        flags=re.IGNORECASE,
+    )
+    if not matches:
+        return fallback_kernel_id
+    owner, slug = matches[-1]
+    expected_owner = fallback_kernel_id.split("/", 1)[0]
+    if owner.casefold() != expected_owner.casefold():
+        raise RuntimeError(
+            "Kaggle push returned a notebook URL for an unexpected owner; "
+            "refusing to poll or download another account's kernel."
+        )
+    return f"{owner}/{slug}"
+
+
 def make_remote_script(lyrics: str, tags: str, duration_ms: int) -> str:
     lyrics_b64 = base64.b64encode(lyrics.encode("utf-8")).decode("ascii")
     tags_b64 = base64.b64encode(tags.encode("utf-8")).decode("ascii")
@@ -211,7 +230,8 @@ def main() -> int:
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    slug = re.sub(r"[^a-z0-9-]+", "-", f"song-builder-{args.run_id}".lower()).strip("-")
+    # Keep the metadata ID and title-derived Kaggle URL slug identical.
+    slug = re.sub(r"[^a-z0-9-]+", "-", f"song-builder-heartmula-{args.run_id}".lower()).strip("-")
     kernel_id = f"{username}/{slug}"
 
     with tempfile.TemporaryDirectory(prefix="heartmula-kaggle-") as temp:
@@ -244,6 +264,10 @@ def main() -> int:
             "--accelerator", "NvidiaTeslaT4", "--timeout", str(args.max_wait_seconds),
         ])
         print(pushed[-6000:], flush=True)
+        # Kaggle may canonicalize the notebook slug from its title. Its own
+        # /code/<owner>/<slug> URL is authoritative for status and output calls.
+        kernel_id = extract_kernel_id(pushed, kernel_id)
+        print(f"Using Kaggle canonical kernel ID: {kernel_id}", flush=True)
 
         deadline = time.monotonic() + args.max_wait_seconds
         while time.monotonic() < deadline:

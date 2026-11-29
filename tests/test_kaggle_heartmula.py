@@ -107,3 +107,32 @@ def test_kaggle_username_is_required_even_with_api_token(monkeypatch) -> None:
         assert "KAGGLE_USERNAME is required" in str(exc)
     else:
         raise AssertionError("Kernel owner username must be required")
+
+
+
+def test_extract_kernel_id_uses_canonical_notebook_url_slug() -> None:
+    output = (
+        "Kernel version 1 successfully pushed. "
+        "Please check progress at "
+        "https://www.kaggle.com/code/test-user/song-builder-heartmula-12345"
+    )
+    assert _MODULE.extract_kernel_id(
+        output, "test-user/song-builder-12345"
+    ) == "test-user/song-builder-heartmula-12345"
+
+
+def test_extract_kernel_id_falls_back_when_push_has_no_notebook_url() -> None:
+    fallback = "test-user/song-builder-heartmula-12345"
+    assert _MODULE.extract_kernel_id("Kernel pushed.", fallback) == fallback
+
+
+def test_extract_kernel_id_rejects_unexpected_owner() -> None:
+    try:
+        _MODULE.extract_kernel_id(
+            "https://www.kaggle.com/code/other-user/kernel-slug",
+            "test-user/song-builder-heartmula-12345",
+        )
+    except RuntimeError as exc:
+        assert "unexpected owner" in str(exc)
+    else:
+        raise AssertionError("Unexpected Kaggle owner must be rejected")
