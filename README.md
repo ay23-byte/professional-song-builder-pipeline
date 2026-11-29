@@ -29,22 +29,26 @@ song-builder vocal-preflight --brief examples/vocal_brief.json
 ~~~
 
 A successful preflight means the score can be exported, not that singing has been synthesized.
+The default lyric_alignment "word" mode maps whitespace-separated words to notes. For explicit
+syllable/note control, set lyric_alignment to "note" and separate each note entry with |; use +
+to sustain the preceding syllable across a note. This requires manual syllabification and OpenUtau
+review; it is not automatic phoneme alignment. See the OpenUtau bridge guide.
+
 Install OpenUtau and a licensed compatible voicebank, then export an editable singing score:
 
 ~~~bash
 song-builder export-openutau --brief examples/vocal_brief.json --output output/vocal.ustx --singer-id "YOUR_SINGER_ID" --phonemizer "YOUR_PHONEMIZER"
 ~~~
 
-Open the `.ustx` in OpenUtau, inspect lyric phonemes and note timing, and render a WAV from its GUI.
+Open the .ustx in OpenUtau, inspect lyric phonemes and note timing, and render a WAV from its GUI.
 Then assemble the real rendered vocal with the arrangement:
 
 ~~~bash
 song-builder build --brief examples/vocal_brief.json --output output/vocal-song --vocal-wav output/rendered-vocal.wav
 ~~~
 
-The package preserves `vocal.wav` and `instrumental.wav` as separate stems and creates `master.wav`
-plus an optional FFmpeg `master.mp3`. See [the vocal assembly guide](docs/VOCAL_STEM_ASSEMBLY.md)
-and [OpenUtau bridge guide](docs/OPENUTAU_SINGING_BRIDGE.md).
+The package preserves vocal.wav and instrumental.wav as separate stems and creates master.wav
+plus an optional FFmpeg master.mp3. See the vocal assembly guide.
 
 The OpenUtau exporter does not claim that an unrendered project is a vocal track. Voicebank language
 support and licensing vary; Hindi/Hinglish pronunciation is not guaranteed.
@@ -55,24 +59,24 @@ The deterministic arrangement engine now selects a distinct bass/drum groove pro
 hip-hop, rap, EDM, cinematic, lo-fi, ambient, Indian fusion, classical, folk, and R&B. Patterns are
 normalized to bar length so they remain valid across the supported meters; section energy changes
 groove velocity and density. These are editable MIDI starting points, not genre-authentic live
-performances. See [genre groove profiles](docs/GENRE_GROOVES.md).
+performances. See docs/GENRE_GROOVES.md.
 
 ## Musical meter support
 
 Arrangements, MIDI time-signature metadata, audio duration, and OpenUtau vocal-score timing now
-share support for 2/4, 3/4, 4/4, 6/8, and 12/8. See [meter-aware arrangements](docs/METER_AWARE_ARRANGEMENTS.md).
+share support for 2/4, 3/4, 4/4, 6/8, and 12/8. See docs/METER_AWARE_ARRANGEMENTS.md.
 
 ## Instrumental quality boundary
 
 The built-in instrumental audio is an original CPU-synthesized preview, not a recording of real
 instruments or a SoundFont production. A licensed SoundFont can be used through FluidSynth; see
-[instrumental rendering](docs/INSTRUMENTAL_RENDERING.md).
+docs/INSTRUMENTAL_RENDERING.md.
 
 The final master now uses optional two-pass FFmpeg EBU R128 loudness normalization (default target
 -14 LUFS integrated, -1 dBTP, 11 LU LRA). When FFmpeg is unavailable, the premaster is copied
 unchanged and metadata reports the bypass. This is technical loudness management, not a full
 creative mastering chain; professional release still requires listening review and a DAW pass.
-See [mastering](docs/MASTERING.md).
+See docs/MASTERING.md.
 
 No paid API or model download is required. Third-party voicebanks and models are not bundled;
 check their individual licenses and terms before commercial use.
