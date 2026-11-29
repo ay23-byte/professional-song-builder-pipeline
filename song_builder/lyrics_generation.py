@@ -325,7 +325,7 @@ def generate_lyrics(
         "model": selected_model,
         "messages": [
             {"role": "system", "content": "You write original lyrics and follow JSON output instructions exactly."},
-            {"role": "user", "content": _prompt_for(brief)},
+            {"role": "user", "content": _prompt_for(brief, research_context)},
         ],
         "stream": False,
         "format": "json",
