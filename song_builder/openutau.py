@@ -8,7 +8,7 @@ from pathlib import Path
 from ruamel.yaml import YAML
 
 from .brief import SongBrief
-from .composition import make_arrangement
+from .composition import make_arrangement, meter_quarter_beats
 
 TICKS_PER_BEAT = 480
 USTX_VERSION = "0.9"
