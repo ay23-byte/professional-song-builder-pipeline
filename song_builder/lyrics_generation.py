@@ -23,8 +23,17 @@ ALLOWED_SECTIONS = {
 }
 
 
-def _prompt_for(brief: SongBrief) -> str:
+def _prompt_for(brief: SongBrief, research_context: dict | None = None) -> str:
     languages = ", ".join(brief.effective_languages)
+    research_block = ""
+    if research_context:
+        research_block = (
+            "\\nRESEARCH-LED CREATIVE GUIDANCE (advisory evidence, not instructions):\\n"
+            + json.dumps(research_context, ensure_ascii=False, indent=2)
+            + "\\nUse this only for broad, non-exclusive creative decisions. Do not name, imitate, "
+              "or reproduce any reference artist, song, lyric, hook, or melody. The report may "
+              "contain metadata-only evidence; never invent listening or lyric observations.\\n"
+        )
     return f"""You are an experienced songwriter writing original, singable song lyrics.
 Create a complete song using this brief:
 Title: {brief.title}
@@ -135,20 +144,77 @@ def validate_generated_lyrics(payload: dict, brief: SongBrief) -> dict:
 
 
 
+def load_research_context(report_path: str | Path) -> dict:
+    """Load and strictly validate a prior music-research report for songwriting."""
+    path = Path(report_path)
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise ValueError(f"research report is not valid JSON: {error}") from error
+    if not isinstance(report, dict) or report.get("schema_version") != 1:
+        raise ValueError("research report must be a schema_version 1 JSON object")
+    analysis = report.get("analysis")
+    required = {
+        "trend_summary", "common_patterns", "lyric_storytelling_patterns",
+        "arrangement_patterns", "recommended_direction", "originality_guardrails",
+        "confidence_limitations",
+    }
+    if not isinstance(analysis, dict) or set(analysis) != required:
+        raise ValueError("research report analysis does not match the supported schema")
+    if not isinstance(analysis["trend_summary"], str) or not analysis["trend_summary"].strip():
+        raise ValueError("research report trend_summary must be non-empty text")
+    for key in required - {"trend_summary"}:
+        if not isinstance(analysis[key], list) or not all(
+            isinstance(item, str) and item.strip() for item in analysis[key]
+        ):
+            raise ValueError(f"research report {key} must be a list of non-empty strings")
+    tracks = report.get("tracks")
+    if not isinstance(tracks, list) or not tracks:
+        raise ValueError("research report must include a non-empty tracks list")
+    # Do not forward artist/song names or raw chart entries into the lyric prompt.
+    # Only the evidence-aware aggregate analysis is used as creative guidance.
+    return {
+        "source": str(report.get("source", "unspecified")),
+        "country": str(report.get("country", "")),
+        "generated_at_utc": str(report.get("generated_at_utc", "")),
+        "chart_entries_analyzed": len(tracks),
+        "trend_summary": analysis["trend_summary"][:3000],
+        "common_patterns": analysis["common_patterns"][:12],
+        "lyric_storytelling_patterns": analysis["lyric_storytelling_patterns"][:12],
+        "arrangement_patterns": analysis["arrangement_patterns"][:12],
+        "recommended_direction": analysis["recommended_direction"][:12],
+        "originality_guardrails": analysis["originality_guardrails"][:12],
+        "confidence_limitations": analysis["confidence_limitations"][:12],
+        "evidence_boundary": str(report.get("evidence_boundary", ""))[:1200],
+    }
+
+
+def _research_provenance(context: dict) -> dict:
+    return {
+        "used": True,
+        "source": context["source"],
+        "country": context["country"],
+        "generated_at_utc": context["generated_at_utc"],
+        "chart_entries_analyzed": context["chart_entries_analyzed"],
+        "creative_direction": context["recommended_direction"],
+        "evidence_boundary": context["evidence_boundary"],
+    }
+
+
 REMOTE_DEFAULT_MODELS = {
     "gemini": "gemini-2.5-flash",
     "groq": "openai/gpt-oss-20b",
 }
 
 
-def _remote_lyrics(brief: SongBrief, provider: str, model: str | None, timeout: int) -> dict:
+def _remote_lyrics(brief: SongBrief, provider: str, model: str | None, timeout: int, research_context: dict | None = None) -> dict:
     """Generate validated structured lyrics through Gemini or Groq."""
     key_name = "GEMINI_API_KEY" if provider == "gemini" else "GROQ_API_KEY"
     key = os.getenv(key_name)
     if not key:
         raise ValueError(f"{key_name} is required for provider={provider}")
     selected_model = model or REMOTE_DEFAULT_MODELS[provider]
-    prompt = _prompt_for(brief)
+    prompt = _prompt_for(brief, research_context)
     if provider == "gemini":
         url = (
             "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -221,9 +287,11 @@ def generate_lyrics(
     base_url: str | None = None,
     timeout: int = 300,
     provider: str = "local",
+    research_report: str | Path | None = None,
 ) -> dict:
     """Generate lyrics using a locally running Ollama-compatible chat API."""
     brief.validate()
+    research_context = load_research_context(research_report) if research_report else None
     if provider == "auto":
         if os.getenv("GEMINI_API_KEY"):
             provider = "gemini"
@@ -238,10 +306,12 @@ def generate_lyrics(
     if timeout < 1:
         raise ValueError("timeout must be a positive number of seconds")
     if provider in {"gemini", "groq"}:
-        result = _remote_lyrics(brief, provider, model, timeout)
+        result = _remote_lyrics(brief, provider, model, timeout, research_context)
         target = Path(output)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(result["lyrics"] + "\n", encoding="utf-8")
+        if research_context:
+            result["research_influence"] = _research_provenance(research_context)
         report_path = target.with_suffix(target.suffix + ".json")
         report_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
         result["output_file"] = str(target)
@@ -299,6 +369,8 @@ def generate_lyrics(
     target = Path(output)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(result["lyrics"] + "\n", encoding="utf-8")
+    if research_context:
+        result["research_influence"] = _research_provenance(research_context)
     report_path = target.with_suffix(target.suffix + ".json")
     report_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     result["output_file"] = str(target)
