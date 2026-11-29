@@ -105,3 +105,16 @@ See docs/MASTERING.md.
 
 No paid API or model download is required. Third-party voicebanks and models are not bundled;
 check their individual licenses and terms before commercial use.
+
+
+## Hindi and Hinglish lyrics
+
+Hindi Devanagari lyrics and mixed Hindi/English/Hinglish lyric metadata are supported in vocal briefs. Use `hi`, `en`, and `hi-Latn` language tags. For Latin-script Hindi, mark the language explicitly because Hinglish words cannot reliably be distinguished from English by spelling alone:
+
+```text
+{hi}दिल से मेरा {en}I will rise {hi-Latn}mera sapna
+```
+
+The markers are removed from the sung text and passed as per-entry language metadata to external renderers. Run `song-builder vocal-preflight --brief examples/hindi_hinglish_vocal_brief.json` to inspect the language counts. See [Hindi/Hinglish vocal support](docs/HINDI_HINGLISH_SUPPORT.md) and [the mixed-language example](examples/hindi_hinglish_vocal_brief.json).
+
+This provides language-aware lyric segmentation, not a Hindi phoneme model or a bundled singing voice. Actual pronunciation depends on the installed renderer and voicebank; the project does not claim automatic Hindi/Hinglish singing until an actual rendered vocal has passed listening tests.
