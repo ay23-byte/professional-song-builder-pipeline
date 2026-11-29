@@ -127,6 +127,16 @@ locates FluidSynth, but deliberately does not claim that audio has rendered succ
 It does not download banks or verify their licenses or musical quality. See
 [the SoundFont preflight guide](docs/SOUNDFONT_PREFLIGHT.md).
 
+## Real SoundFont render test
+
+After configuring FluidSynth and a licensed SF2 bank, run a short real MIDI-to-WAV test before producing a full song:
+
+~~~powershell
+song-builder soundfont-test --output output/soundfont-test.wav
+~~~
+
+Optionally provide `--soundfont`, `--sample-rate 22050`, or `--timeout 120`. The command creates a small known MIDI phrase, invokes the installed FluidSynth executable, and validates the resulting WAV. It does not install or download anything. A passing test proves that the local renderer produced technically valid non-silent audio; it does not assess patch selection, instrument realism, mix balance, or musical quality. Listen to the saved WAV before using the bank for a full production.
+
 ## Instrumental quality boundary
 
 The built-in instrumental audio is an original CPU-synthesized preview, not a recording of real

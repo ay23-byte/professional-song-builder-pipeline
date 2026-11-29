@@ -70,9 +70,9 @@ def _add_drum(buffer, start, kind, velocity, sample_rate, rng):
     buffer[first:last] += sound * level * (0.12 if kind != "hat" else 0.045)
 
 
-def _render_with_soundfont(midi_path, target, sample_rate):
+def _render_with_soundfont(midi_path, target, sample_rate, soundfont=None, timeout=600):
     """Render and validate a user-supplied SoundFont through FluidSynth."""
-    soundfont = os.environ.get("SONG_BUILDER_SOUNDFONT")
+    soundfont = soundfont or os.environ.get("SONG_BUILDER_SOUNDFONT")
     if not soundfont:
         return None
     executable = shutil.which("fluidsynth")
@@ -90,7 +90,7 @@ def _render_with_soundfont(midi_path, target, sample_rate):
     ]
     try:
         result = subprocess.run(
-            command, check=True, capture_output=True, text=True, timeout=600,
+            command, check=True, capture_output=True, text=True, timeout=timeout,
         )
     except subprocess.CalledProcessError as exc:
         target.unlink(missing_ok=True)
@@ -98,7 +98,7 @@ def _render_with_soundfont(midi_path, target, sample_rate):
         raise RuntimeError(f"FluidSynth rendering failed: {detail[-1200:]}") from exc
     except subprocess.TimeoutExpired as exc:
         target.unlink(missing_ok=True)
-        raise RuntimeError("FluidSynth rendering exceeded the 600-second timeout.") from exc
+        raise RuntimeError(f"FluidSynth rendering exceeded the {timeout}-second timeout.") from exc
 
     try:
         with wave.open(str(target), "rb") as rendered:

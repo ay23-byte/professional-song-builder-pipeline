@@ -11,6 +11,7 @@ from .pipeline import build_song
 from .pronunciation import inspect_pronunciation_coverage
 from .singing_engines import singing_engine_report
 from .soundfont_preflight import inspect_soundfont
+from .soundfont_test import run_soundfont_test
 from .track_mixing import mix_openutau_language_tracks
 from .vocal_audio_qa import inspect_vocal_audio
 from .vocal_preflight import inspect_vocal_readiness
@@ -31,6 +32,11 @@ def main():
     engines.add_argument("--brief", help="optional song brief for requested-language fit analysis")
     soundfont_check = sub.add_parser("soundfont-preflight")
     soundfont_check.add_argument("--soundfont", help="optional SF2 path; defaults to SONG_BUILDER_SOUNDFONT")
+    soundfont_test = sub.add_parser("soundfont-test")
+    soundfont_test.add_argument("--soundfont", help="optional SF2 path; defaults to SONG_BUILDER_SOUNDFONT")
+    soundfont_test.add_argument("--output", required=True, help="path for the rendered test WAV")
+    soundfont_test.add_argument("--sample-rate", type=int, default=22050)
+    soundfont_test.add_argument("--timeout", type=int, default=120, help="FluidSynth timeout in seconds")
     openutau_check = sub.add_parser("openutau-preflight")
     openutau_check.add_argument("--app-path", help="optional path to OpenUtau.exe or app bundle")
     openutau_check.add_argument("--singers-dir", help="optional OpenUtau Singers directory")
@@ -107,6 +113,13 @@ def main():
         print(json.dumps(singing_engine_report(brief), indent=2, ensure_ascii=False))
     elif args.command == "soundfont-preflight":
         print(json.dumps(inspect_soundfont(args.soundfont), indent=2, ensure_ascii=False))
+    elif args.command == "soundfont-test":
+        try:
+            print(json.dumps(run_soundfont_test(
+                args.soundfont, args.output, args.sample_rate, args.timeout,
+            ), indent=2, ensure_ascii=False))
+        except (FileNotFoundError, RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
     elif args.command == "openutau-preflight":
         print(json.dumps(inspect_openutau_installation(args.app_path, args.singers_dir), indent=2, ensure_ascii=False))
     elif args.command == "vocal-audio-check":
