@@ -6,6 +6,7 @@ import shutil
 from .brief import load_brief
 from .lyrics_generation import generate_lyrics
 from .music_research import analyze_music_trends
+from .music_director import direct_music_style
 from .openutau import export_ustx
 from .openutau_bundle import prepare_openutau_bundle
 from .openutau_preflight import inspect_openutau_installation
@@ -52,6 +53,16 @@ def main():
     director.add_argument("--model", help="optional model override for both research and lyric generation")
     director.add_argument("--reference-notes", help="UTF-8 file with your own listening notes")
     director.add_argument("--timeout", type=int, default=90)
+    music_director = sub.add_parser(
+        "music-director",
+        help="automatically select an original style from a validated brief and music research",
+    )
+    music_director.add_argument("--brief", required=True)
+    music_director.add_argument("--research-report", required=True)
+    music_director.add_argument("--output", required=True, help="directory for song_direction.json and directed_brief.json")
+    music_director.add_argument("--provider", choices=["auto", "gemini", "groq"], default="auto")
+    music_director.add_argument("--model", help="optional Gemini/Groq model override")
+    music_director.add_argument("--timeout", type=int, default=90)
     preflight = sub.add_parser("vocal-preflight")
     preflight.add_argument("--brief", required=True)
     pronunciation = sub.add_parser("pronunciation-check")
@@ -171,6 +182,14 @@ def main():
                 "singing_audio_generated": False,
                 "next_step": "Review lyrics, then compose/align and render with a compatible real singing engine.",
             }, indent=2, ensure_ascii=False))
+        except (FileNotFoundError, RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
+    elif args.command == "music-director":
+        try:
+            print(json.dumps(direct_music_style(
+                args.brief, args.research_report, args.output,
+                args.provider, args.model, args.timeout,
+            ), indent=2, ensure_ascii=False))
         except (FileNotFoundError, RuntimeError, ValueError) as exc:
             parser.error(str(exc))
     elif args.command == "vocal-preflight":
