@@ -58,22 +58,29 @@ jobs:
       - name: Install Song Builder
         run: python -m pip install .
       - name: Validate chart limit
+        env:
+          CHART_LIMIT: ${{ inputs.chart_limit }}
         shell: bash
         run: |
-          if ! [[ "${{ inputs.chart_limit }}" =~ ^[0-9]+$ ]] || (( ${{ inputs.chart_limit }} < 1 || ${{ inputs.chart_limit }} > 100 )); then
+          if ! [[ "$CHART_LIMIT" =~ ^[0-9]+$ ]] || (( CHART_LIMIT < 1 || CHART_LIMIT > 100 )); then
             echo "chart_limit must be an integer from 1 to 100"
             exit 1
           fi
       - name: Research and write original lyrics
+        env:
+          SONG_BRIEF: ${{ inputs.brief }}
+          SONG_PROVIDER: ${{ inputs.provider }}
+          CHART_COUNTRY: ${{ inputs.country }}
+          CHART_LIMIT: ${{ inputs.chart_limit }}
         run: |
           mkdir -p output/song
           song-builder research-and-write \
-            --brief "${{ inputs.brief }}" \
+            --brief "$SONG_BRIEF" \
             --output output/song/lyrics.txt \
             --research-output output/song/music_research_report.json \
-            --provider "${{ inputs.provider }}" \
-            --country "${{ inputs.country }}" \
-            --limit "${{ inputs.chart_limit }}"
+            --provider "$SONG_PROVIDER" \
+            --country "$CHART_COUNTRY" \
+            --limit "$CHART_LIMIT"
       - uses: actions/upload-artifact@v4
         with:
           name: research-led-songwriting
