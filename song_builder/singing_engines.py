@@ -1,5 +1,6 @@
 """Evidence-based singing engine capability report."""
 from __future__ import annotations
+
 from .brief import SongBrief
 from .hardware import detect_host_profile
 
