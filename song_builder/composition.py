@@ -19,6 +19,80 @@ PROGRESSIONS = {
 }
 
 
+MELODIC_CONTOURS = {
+    "uplifting": (0, 2, 4, 2),
+    "emotional": (2, 1, 0, 2),
+    "romantic": (0, 1, 3, 2),
+    "dark": (0, 2, 1, 0),
+    "energetic": (0, 3, 2, 4),
+    "calm": (0, 1, 0, 2),
+    "epic": (0, 2, 4, 5),
+    "hopeful": (0, 2, 3, 4),
+    "nostalgic": (2, 1, 3, 0),
+    "aggressive": (0, 3, 1, 4),
+}
+
+
+def _closest_degree(target, chord_degrees):
+    """Choose the chord tone nearest a target scale degree, wrapping the scale."""
+    return min(
+        chord_degrees,
+        key=lambda candidate: min(
+            (candidate - target) % 7,
+            (target - candidate) % 7,
+        ),
+    )
+
+
+def _melody_for_bar(brief, bar, section, degree, triad, root, scale, beats_per_bar):
+    """Create a phrase-aware, chord-targeted lead line for one bar.
+
+    A four-bar contour recurs as a recognizable motif. Strong beats land on chord
+    tones; weaker beats use scale-step movement. Chorus lifts and bridge/intro
+    thinning preserve the song's energy arc.
+    """
+    contour = MELODIC_CONTOURS[brief.mood]
+    phrase_bar = bar % 4
+    bar_target = contour[phrase_bar]
+    chord_degrees = [(degree + interval) % 7 for interval in (0, 2, 4)]
+    events = []
+    previous_degree = None
+    beat_count = math.ceil(beats_per_bar)
+    for beat_index in range(beat_count):
+        beat = float(beat_index)
+        if beat >= beats_per_bar:
+            continue
+        if section in {"intro", "outro"} and beat_index % 2 == 1:
+            continue
+        if section == "bridge" and beat_index == math.floor(beats_per_bar) - 1:
+            continue
+        rhythmic_shape = (0, 1, 2, 1)[beat_index % 4]
+        target_degree = (degree + bar_target + rhythmic_shape) % 7
+        if beat_index % 2 == 0:
+            selected_degree = _closest_degree(target_degree, chord_degrees)
+            harmonic_role = "chord_tone"
+        else:
+            selected_degree = target_degree
+            harmonic_role = "passing_tone"
+            if previous_degree is not None and abs(selected_degree - previous_degree) > 3:
+                selected_degree = (previous_degree + (1 if selected_degree > previous_degree else -1)) % 7
+        octave_lift = 12 if section in {"chorus", "final_chorus"} else 0
+        if section == "bridge":
+            octave_lift = -0 if phrase_bar % 2 == 0 else 0
+        note = 72 + root + scale[selected_degree] + octave_lift
+        events.append({
+            "beat": bar * beats_per_bar + beat,
+            "note": note,
+            "duration_beats": min(0.82, beats_per_bar - beat),
+            "velocity": 72 if section == "verse" else 88,
+            "phrase_bar": phrase_bar,
+            "motif_position": beat_index,
+            "harmonic_role": harmonic_role,
+        })
+        previous_degree = selected_degree
+    return events
+
+
 def meter_quarter_beats(time_signature):
     """Return quarter-note beats per bar for a supported meter."""
     numerator, denominator = (int(value) for value in time_signature.split("/"))
@@ -61,22 +135,9 @@ def make_arrangement(brief: SongBrief):
         chords.append({"bar": bar, "beat": bar * beats_per_bar, "notes": chord_notes})
         beat_start = bar * beats_per_bar
 
-        # Quarter-note lead motif; choruses lift an octave and add stronger velocity.
-        for beat_index in range(math.ceil(beats_per_bar)):
-            beat = beat_index
-            if beat >= beats_per_bar:
-                continue
-            if section in {"intro", "outro"} and beat_index % 2 == 1:
-                continue
-            if section == "bridge" and beat_index == math.floor(beats_per_bar) - 1:
-                continue
-            scale_index = (degree + beat_index * 2 + (bar % 2)) % 7
-            octave = 12 if section in {"chorus", "final_chorus"} else 0
-            melody.append({
-                "beat": beat_start + beat, "note": 72 + root + scale[scale_index] + octave,
-                "duration_beats": min(0.82, beats_per_bar - beat),
-                "velocity": 72 if section == "verse" else 88,
-            })
+        melody.extend(_melody_for_bar(
+            brief, bar, section, degree, triad, root, scale, beats_per_bar,
+        ))
 
         # Genre profiles use normalized bar positions, so grooves scale to all supported meters.
         for index, fraction in enumerate(groove["bass"]):
