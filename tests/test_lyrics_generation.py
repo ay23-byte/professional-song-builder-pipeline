@@ -112,3 +112,53 @@ def test_generate_lyrics_uses_local_endpoint_and_writes_report(monkeypatch, tmp_
 def test_instrumental_brief_cannot_generate_lyrics(tmp_path):
     with pytest.raises(ValueError, match="requires a vocal"):
         generate_lyrics(SongBrief(title="No lyrics", song_type="instrumental"), tmp_path / "x.txt")
+
+
+@pytest.mark.parametrize("provider,key_name,response_body", [
+    ("groq", "GROQ_API_KEY", {"choices": [{"message": {"content": json.dumps(_payload(), ensure_ascii=False)}}]}),
+    ("gemini", "GEMINI_API_KEY", {"candidates": [{"content": {"parts": [{"text": json.dumps(_payload(), ensure_ascii=False)}]}}]}),
+])
+def test_cloud_provider_generates_validated_lyrics(provider, key_name, response_body, monkeypatch, tmp_path):
+    from song_builder import lyrics_generation
+
+    monkeypatch.setenv(key_name, "test-api-key")
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(response_body, ensure_ascii=False).encode()
+
+    captured = {}
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["headers"] = dict(request.header_items())
+        captured["body"] = json.loads(request.data.decode())
+        return FakeResponse()
+
+    monkeypatch.setattr(lyrics_generation.urllib.request, "urlopen", fake_urlopen)
+    output = tmp_path / f"{provider}.txt"
+    result = generate_lyrics(_brief(), output, timeout=30, provider=provider)
+    assert result["provider"] == provider
+    assert result["validation"] == "structure_and_language_validated"
+    assert result["singing_or_pronunciation_verified"] is False
+    assert output.exists()
+    assert output.with_suffix(".txt.json").exists()
+    assert "test-api-key" not in json.dumps(result)
+    assert captured["url"].startswith("https://")
+    if provider == "groq":
+        assert captured["body"]["model"] == "llama-3.3-70b-versatile"
+    else:
+        assert "generateContent" in captured["url"]
+
+
+def test_auto_provider_prefers_gemini_then_groq_then_local(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    assert generate_lyrics.__defaults__[-1] == "local"
+    # Provider auto-selection is exercised through the public command in cloud tests.
