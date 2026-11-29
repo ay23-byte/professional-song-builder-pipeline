@@ -1,0 +1,57 @@
+name: Audit Singing Runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-singing-runtime-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project
+        run: python -m pip install .
+      - name: Inventory runner without downloading or executing models
+        run: |
+          mkdir -p output
+          song-builder singing-runtime-audit > output/singing-runtime-audit.json
+          cat output/singing-runtime-audit.json
+      - name: Publish audit summary
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("output/singing-runtime-audit.json").read_text())
+          host = report["host"]
+          modules = report["python_modules"]
+          commands = report["commands"]
+          with open("${GITHUB_STEP_SUMMARY}", "a", encoding="utf-8") as summary:
+              summary.write("## Singing runtime inventory (not qualification)\n\n")
+              summary.write(f"- OS: **{host['system']} {host['release']} ({host['machine']})**\n")
+              summary.write(f"- Python: **{host['python']}**\n")
+              summary.write(f"- CPU cores: **{host['cpu_count']}**\n")
+              summary.write(f"- RAM detected: **{host['memory_bytes']} bytes**\n")
+              summary.write(f"- NVIDIA GPU probe: **{'visible' if report['accelerators']['nvidia_smi_available'] else 'not visible'}**\n")
+              summary.write(f"- PyTorch installed: **{modules['torch']}**\n")
+              summary.write(f"- ONNX Runtime installed: **{modules['onnxruntime']}**\n")
+              summary.write(f"- FFmpeg installed: **{commands['ffmpeg']['available']}**\n")
+              summary.write("\n**Automatic singing ready: NO.** This read-only inventory does not prove a model or voicebank can render singing.\n")
+          PY
+      - name: Upload machine-readable inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: singing-runtime-audit
+          path: output/singing-runtime-audit.json
+          retention-days: 14
