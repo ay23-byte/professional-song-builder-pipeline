@@ -1,5 +1,15 @@
 from song_builder.brief import SongBrief
+from song_builder.hardware import detect_host_profile
 from song_builder.singing_engines import singing_engine_report
+
+
+def test_host_profile_is_best_effort_and_has_no_readiness_claim():
+    host = detect_host_profile()
+    assert host["detection"] == "best-effort"
+    assert host["operating_system"]
+    assert host["python_version"]
+    assert "accelerators" in host
+    assert host["accelerators"]["intel_iris_xe_detected"] is None
 
 
 def test_report_does_not_claim_an_engine_is_ready():
@@ -7,22 +17,21 @@ def test_report_does_not_claim_an_engine_is_ready():
     assert report["automatic_singing_ready"] is False
     assert report["actual_audio_tested"] is False
     assert all(engine["automatic_pipeline_ready"] is False for engine in report["engines"])
+    assert {engine["id"] for engine in report["engines"]} == {
+        "openutau-diffsinger", "soulx-singer", "vocalrender", "yue2"
+    }
 
 
-def test_hindi_hinglish_request_is_flagged_for_all_unverified_candidates():
-    brief = SongBrief(
-        title="Hinglish test",
-        song_type="both",
-        lyrics="Dil se let's go",
-        languages=("hi-Latn", "en"),
-        code_switching=True,
-    )
+def test_hindi_hinglish_request_is_flagged_for_unverified_candidates():
+    brief = SongBrief(title="Hinglish test", song_type="both", lyrics="Dil se let's go",
+                      languages=("hi-Latn", "en"), code_switching=True)
     report = singing_engine_report(brief)
     assert report["requested_languages"] == ["en", "hi"]
-    openutau, soulx, vocalrender = report["engines"]
+    openutau, soulx, vocalrender, yue2 = report["engines"]
     assert openutau["requested_language_fit"] == "unverified-for-Hindi-Hinglish"
     assert soulx["requested_language_fit"] == "unsupported-Hindi-Hinglish"
     assert vocalrender["requested_language_fit"] == "unsupported-Hindi-Hinglish"
+    assert yue2["requested_language_fit"] == "unverified-for-requested-languages"
 
 
 def test_english_request_does_not_claim_soulx_or_vocalrender_are_integrated():
@@ -33,3 +42,13 @@ def test_english_request_does_not_claim_soulx_or_vocalrender_are_integrated():
     assert soulx["requested_language_fit"] == "published-language-coverage"
     assert soulx["automatic_pipeline_ready"] is False
     assert vocalrender["requested_language_fit"] == "not-verified-for-requested-language"
+
+
+def test_injected_host_profile_drives_fit_without_detecting_real_hardware():
+    host = {"operating_system": "Windows", "python_version": "3.12.1",
+            "accelerators": {"cuda_available": False}}
+    report = singing_engine_report(host_profile=host)
+    assert report["hardware_profile"] == host
+    yue2 = next(item for item in report["engines"] if item["id"] == "yue2")
+    assert yue2["python_fit"] == "python-version-compatible-only"
+    assert yue2["host_fit"] == "not-a-fit-without-cuda"
