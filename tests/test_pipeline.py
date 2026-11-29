@@ -2,9 +2,11 @@ import json
 import wave
 
 import pytest
+from ruamel.yaml import YAML
 
 from song_builder.brief import SongBrief
 from song_builder.composition import make_arrangement, write_midi
+from song_builder.openutau import export_ustx, make_ustx_project
 from song_builder.pipeline import build_song
 
 
@@ -86,3 +88,36 @@ def test_vocal_build_fails_honestly_until_singing_backend_exists(song_type, tmp_
     brief = SongBrief(title="No fake vocals", song_type=song_type, lyrics_mode="generate")
     with pytest.raises(NotImplementedError, match="Vocal synthesis is not available"):
         build_song(brief, tmp_path / "out")
+
+
+def test_openutau_export_contains_score_and_real_lyrics(tmp_path):
+    brief = SongBrief(
+        title="Rise Again", song_type="vocal", lyrics_mode="provided",
+        lyrics="[Verse 1]\nThe night is long but lights remain\n[Chorus]\nI rise again",
+        duration_seconds=60,
+    )
+    result = export_ustx(brief, tmp_path / "rise.ustx", "Singer.Test", "English ARPAsing")
+    assert result["production_status"] == "openutau_project_exported_not_rendered"
+    project = YAML(typ="safe").load((tmp_path / "rise.ustx").read_text(encoding="utf-8"))
+    assert project["ustx_version"] == "0.9"
+    assert project["tracks"][0]["singer"] == "Singer.Test"
+    notes = project["voice_parts"][0]["notes"]
+    assert notes[0]["lyric"] == "The"
+    assert notes[1]["lyric"] == "night"
+    assert all(note["tone"] >= 0 for note in notes)
+
+
+def test_openutau_requires_singer_phonemizer_and_lyrics():
+    brief = SongBrief(title="No lyrics", song_type="vocal")
+    with pytest.raises(ValueError, match="supplied lyrics"):
+        make_ustx_project(brief, "Singer.Test", "English ARPAsing")
+    brief = SongBrief(title="Has lyrics", song_type="vocal", lyrics="hello world")
+    with pytest.raises(ValueError, match="singer_id"):
+        make_ustx_project(brief, " ", "English ARPAsing")
+    with pytest.raises(ValueError, match="phonemizer"):
+        make_ustx_project(brief, "Singer.Test", " ")
+
+
+def test_openutau_rejects_instrumental_brief():
+    with pytest.raises(ValueError, match="song_type"):
+        make_ustx_project(SongBrief(title="Instrumental"), "Singer.Test", "English ARPAsing")
