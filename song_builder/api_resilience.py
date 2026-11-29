@@ -1,6 +1,4 @@
 """Bounded retries for transient free-tier AI provider outages."""
-from __future__ import annotations
-
 import time
 import urllib.error
 import urllib.request
