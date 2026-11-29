@@ -87,7 +87,7 @@ report = {
     "note": "Lyrics-conditioned full-song generation. Human listening and language-specific pronunciation review remain required."
 }
 Path("/kaggle/working/heartmula_render_report.json").write_text(
-    json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+    json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
 )
 print(json.dumps(report, ensure_ascii=False), flush=True)
 '''
@@ -225,7 +225,7 @@ def main() -> int:
             json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
 
-    workflow_report_path = output_dir.parent / "workflow_report.json"
+    workflow_report_path = output_dir / "workflow_report.json"
     if workflow_report_path.exists():
         workflow_report = json.loads(workflow_report_path.read_text(encoding="utf-8"))
         workflow_report.setdefault("stages", {})["full_song_generation"] = (
