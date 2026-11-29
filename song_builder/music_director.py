@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from .api_resilience import is_transient_provider_error, open_url_with_retry
+from .api_resilience import call_with_auto_fallback, open_url_with_retry
 from .brief import GENRES, MOODS, SongBrief
 from .lyrics_generation import load_research_context
 from .music_research import DEFAULT_MODELS
@@ -159,19 +159,15 @@ def direct_music_style(
         provider = "gemini" if os.getenv("GEMINI_API_KEY") else "groq" if os.getenv("GROQ_API_KEY") else ""
     if provider not in {"gemini", "groq"}:
         raise ValueError("Set GEMINI_API_KEY or GROQ_API_KEY, or choose provider=gemini/groq")
-    selected_model = model or DEFAULT_MODELS[provider]
+    initial_provider = provider
     prompt = _prompt(brief, research)
-    try:
-        content = _call_provider(provider, selected_model, prompt, timeout)
-    except RuntimeError as error:
-        if not (
-            auto_requested and provider == "gemini"
-            and os.getenv("GROQ_API_KEY") and is_transient_provider_error(error)
-        ):
-            raise
-        provider = "groq"
-        selected_model = DEFAULT_MODELS[provider]
-        content = _call_provider(provider, selected_model, prompt, timeout)
+
+    def request_direction(candidate: str) -> str:
+        candidate_model = model if candidate == initial_provider else DEFAULT_MODELS[candidate]
+        return _call_provider(candidate, candidate_model, prompt, timeout)
+
+    provider, content = call_with_auto_fallback(initial_provider, auto_requested, request_direction)
+    selected_model = model if provider == initial_provider else DEFAULT_MODELS[provider]
     cleaned = content.strip()
     if cleaned.startswith("```"):
         cleaned = cleaned.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
