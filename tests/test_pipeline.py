@@ -429,7 +429,7 @@ def test_melody_reuses_four_bar_phrase_positions_and_marks_passing_tones():
         if event["phrase_bar"] == 0
     ]
     assert phrase_positions
-    assert set(event["harmonic_role"] for event in melody) == {
+    assert {event["harmonic_role"] for event in melody} == {
         "chord_tone", "passing_tone",
     }
     assert all(event["duration_beats"] > 0 for event in melody)
