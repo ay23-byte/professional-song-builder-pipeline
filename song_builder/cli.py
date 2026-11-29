@@ -7,6 +7,7 @@ from .brief import load_brief
 from .openutau import export_ustx
 from .pipeline import build_song
 from .pronunciation import inspect_pronunciation_coverage
+from .singing_engines import singing_engine_report
 from .vocal_preflight import inspect_vocal_readiness
 
 
@@ -21,6 +22,8 @@ def main():
     pronunciation = sub.add_parser("pronunciation-check")
     pronunciation.add_argument("--brief", required=True)
     pronunciation.add_argument("--lexicon", required=True, help="user-authored version-1 JSON pronunciation lexicon")
+    engines = sub.add_parser("singing-engines")
+    engines.add_argument("--brief", help="optional song brief for requested-language fit analysis")
     build = sub.add_parser("build")
     build.add_argument("--brief", required=True)
     build.add_argument("--output", required=True)
@@ -73,6 +76,9 @@ def main():
         print(json.dumps(inspect_vocal_readiness(load_brief(args.brief)), indent=2))
     elif args.command == "pronunciation-check":
         print(json.dumps(inspect_pronunciation_coverage(load_brief(args.brief), args.lexicon), indent=2, ensure_ascii=False))
+    elif args.command == "singing-engines":
+        brief = load_brief(args.brief) if args.brief else None
+        print(json.dumps(singing_engine_report(brief), indent=2, ensure_ascii=False))
     elif args.command == "export-openutau":
         print(json.dumps(export_ustx(
             load_brief(args.brief), args.output, args.singer_id, args.phonemizer,
