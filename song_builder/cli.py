@@ -266,6 +266,8 @@ def main():
                     args.singer_registry, args.singer_profile,
                     brief.effective_languages, args.check_voicebank_paths,
                 )
+                if singer_selection["engine"] != "openutau-diffsinger":
+                    parser.error("prepare-openutau requires an openutau-diffsinger singer profile")
                 for language, singer_id in singer_selection["language_singers"].items():
                     if language in language_singers and language_singers[language] != singer_id:
                         parser.error(f"--language-singer conflicts with singer profile for {language}")
@@ -276,7 +278,7 @@ def main():
                     language_phonemizers[language] = phonemizer
             result = prepare_openutau_bundle(
                 brief, args.output, args.singer_id, args.phonemizer,
-                language_singers, language_phonemizers, args.lexicon,
+                language_singers, language_phonemizers, args.lexicon, singer_selection,
             )
             result["singer_selection"] = singer_selection
             print(json.dumps(result, indent=2, ensure_ascii=False))
