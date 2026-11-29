@@ -12,8 +12,8 @@ The default build is offline and requires no API key. NumPy is installed as a ru
 
 ## Local AI lyrics
 
-Install and run Ollama separately. Song Builder connects only to the configured local
-Ollama-compatible endpoint by default (`http://127.0.0.1:11434`). Configure
-`SONG_BUILDER_OLLAMA_URL` and `SONG_BUILDER_LYRICS_MODEL` if needed. No paid API key
-or automatic cloud fallback is used. Model weights are not bundled; review their
-licenses and local memory requirements.
+For local generation, install and run Ollama separately. For cloud generation,
+set `GEMINI_API_KEY` or `GROQ_API_KEY` as environment variables or GitHub Actions
+Secrets. Select `--provider local|gemini|groq`, or use `auto` (Gemini first, Groq
+second, local Ollama last). Automatic selection does not retry after provider errors.
+Free-tier quotas and eligible models are controlled by each provider.
