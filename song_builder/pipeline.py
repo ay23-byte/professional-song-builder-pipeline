@@ -9,6 +9,7 @@ from .composition import make_arrangement, save_arrangement, write_midi
 from .lyric_alignment import align_lyrics_to_melody
 from .mastering import master_wav
 from .mixing import assemble_vocal_mix, preserve_vocal_stem
+from .prosody import analyze_prosody
 from .singing_backend import render_with_external_backend
 from .vocal_audio_qa import inspect_vocal_audio
 
@@ -36,12 +37,18 @@ def build_song(brief, output, vocal_wav=None, singing_renderer=None,
     save_arrangement(arrangement, arrangement_path)
     write_midi(arrangement, midi_path)
     lyric_alignment = None
+    prosody_report = None
     if brief.song_type in {"vocal", "both"} and brief.lyrics.strip():
         lyric_alignment = align_lyrics_to_melody(
             brief.lyrics, arrangement, brief.effective_languages
         )
         (out / "lyric_alignment.json").write_text(
-            json.dumps(lyric_alignment, ensure_ascii=False, indent=2) + "\\n",
+            json.dumps(lyric_alignment, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        prosody_report = analyze_prosody(lyric_alignment)
+        (out / "prosody_report.json").write_text(
+            json.dumps(prosody_report, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
     audio_report = render_instrumental_wav(
@@ -104,6 +111,7 @@ def build_song(brief, output, vocal_wav=None, singing_renderer=None,
         "audio_render": audio_report,
         "singing_render": vocal_report,
         "lyric_alignment": lyric_alignment,
+        "prosody_diagnostics": prosody_report,
         "vocal_audio_quality": vocal_audio_quality,
         "vocal_mix": master_report.get("mix") if master_report and "mix" in master_report else None,
         "mastering": master_report.get("mastering") if master_report else None,
@@ -112,6 +120,7 @@ def build_song(brief, output, vocal_wav=None, singing_renderer=None,
             "The instrumental renderer is a synthesized preview unless a licensed SoundFont is configured.",
             "An external singing renderer is user-installed and must independently support the requested language and score format.",
             "Lyric alignment uses heuristic syllable estimates and does not generate phonemes or alter MIDI notes.",
+            "Prosody diagnostics are heuristic review prompts; they do not optimize or modify the melody.",
             "A rendered vocal WAV is preserved unchanged as a separate stem.",
             "Two-pass FFmpeg loudnorm is applied when FFmpeg is installed; otherwise the premaster is copied unchanged.",
             "Loudness normalization does not replace creative EQ, de-essing, vocal compression, tuning, timing, or listening review.",

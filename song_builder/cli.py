@@ -13,6 +13,7 @@ from .openutau_bundle import prepare_openutau_bundle
 from .openutau_preflight import inspect_openutau_installation
 from .pipeline import build_song
 from .pronunciation import inspect_pronunciation_coverage
+from .prosody import analyze_prosody
 from .singer_profiles import inspect_singer_profiles, resolve_singer_profile
 from .singing_engines import singing_engine_report
 from .soundfont_preflight import inspect_soundfont
@@ -73,6 +74,9 @@ def main():
     alignment.add_argument("--lyrics", required=True, help="lyrics text file with optional [Section] headings")
     alignment.add_argument("--arrangement", required=True, help="arrangement.json from a song build")
     alignment.add_argument("--output", required=True, help="lyric_alignment.json output path")
+    prosody = sub.add_parser("analyze-prosody", help="diagnose lyric stress and phrase-ending placement")
+    prosody.add_argument("--alignment", required=True, help="lyric_alignment.json input")
+    prosody.add_argument("--output", required=True, help="prosody_report.json output")
     preflight = sub.add_parser("vocal-preflight")
     preflight.add_argument("--brief", required=True)
     pronunciation = sub.add_parser("pronunciation-check")
@@ -222,6 +226,18 @@ def main():
                 lyrics_text, args.arrangement, args.output, brief.effective_languages,
             ), indent=2, ensure_ascii=False))
         except (FileNotFoundError, RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
+    elif args.command == "analyze-prosody":
+        try:
+            from pathlib import Path
+            alignment_data = json.loads(Path(args.alignment).read_text(encoding="utf-8"))
+            report = analyze_prosody(alignment_data)
+            target = Path(args.output)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            report["output_file"] = str(target)
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
             parser.error(str(exc))
     elif args.command == "vocal-preflight":
         print(json.dumps(inspect_vocal_readiness(load_brief(args.brief)), indent=2))
