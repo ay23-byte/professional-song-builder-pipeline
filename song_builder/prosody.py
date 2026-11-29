@@ -32,12 +32,11 @@ def analyze_prosody(alignment: dict) -> dict:
         for item in assignments:
             beat = float(item["beat"])
             duration = float(item["duration_beats"])
-            syllable_index = int(item.get("syllable_index", 0))
             language = str(item.get("language", "unknown"))
-            # Only a conservative Latin-script first-syllable heuristic is offered.
+            # Never infer lexical stress from syllable position; accept only explicit annotations.
             stress_hint = (
-                "possible_primary_stress"
-                if language in {"en", "hi-Latn"} and syllable_index == 0
+                "explicit_primary_stress"
+                if language in {"en", "hi-Latn"} and item.get("is_stressed") is True
                 else "unknown"
             )
             strength = _beat_strength(beat)
@@ -51,7 +50,7 @@ def analyze_prosody(alignment: dict) -> dict:
                 "stress_hint": stress_hint,
                 "midi_note": item.get("midi_note"),
             }
-            if stress_hint == "possible_primary_stress" and strength == "offbeat":
+            if stress_hint == "explicit_primary_stress" and strength == "offbeat":
                 record["review"] = "possible_stressed_syllable_on_weak_position"
                 warnings.append({
                     "line": line.get("line"),
@@ -95,7 +94,7 @@ def analyze_prosody(alignment: dict) -> dict:
         "lines": lines,
         "warnings": warnings,
         "limitations": [
-            "English and Latin-script Hindi stress hints are conservative heuristics, not dictionary stress.",
+            "Stress warnings are emitted only when explicit is_stressed annotations are supplied; lexical stress is never guessed.",
             "Hindi Devanagari lexical stress and natural prosody are not inferred.",
             "Beat strength is a metrical estimate and does not account for syncopation, melody, harmony, or genre.",
             "The report does not change note pitches, durations, rests, lyrics, or MIDI.",
