@@ -1,6 +1,9 @@
 """Deterministic composition primitives and standards-compliant MIDI export."""
-import json, math, struct
+import json
+import math
+import struct
 from pathlib import Path
+
 from .brief import SongBrief
 
 NOTES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"]
