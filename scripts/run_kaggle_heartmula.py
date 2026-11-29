@@ -45,20 +45,20 @@ print("GPU:", torch.cuda.get_device_name(0), flush=True)
 print("CUDA:", torch.version.cuda, flush=True)
 
 run([sys.executable, "-m", "pip", "install", "--upgrade", "huggingface_hub"])
-run(["git", "clone", "--depth", "1", "https://github.com/HeartMuLa/heartlib.git", "/kaggle/working/heartlib"])
-run([sys.executable, "-m", "pip", "install", "-e", "/kaggle/working/heartlib"])
+run(["git", "clone", "--depth", "1", "https://github.com/HeartMuLa/heartlib.git", "/kaggle/temp/heartlib"])
+run([sys.executable, "-m", "pip", "install", "-e", "/kaggle/temp/heartlib"])
 
 # The 3B model and codec are Apache-2.0 releases. Download into the notebook's
 # working directory so Kaggle includes only the final audio/report as outputs.
-run(["hf", "download", "HeartMuLa/HeartMuLaGen", "--local-dir", "/kaggle/working/ckpt"])
+run(["hf", "download", "HeartMuLa/HeartMuLaGen", "--local-dir", "/kaggle/temp/ckpt"])
 run(["hf", "download", "HeartMuLa/HeartMuLa-oss-3B-happy-new-year",
-     "--local-dir", "/kaggle/working/ckpt/HeartMuLa-oss-3B"])
+     "--local-dir", "/kaggle/temp/ckpt/HeartMuLa-oss-3B"])
 run(["hf", "download", "HeartMuLa/HeartCodec-oss-20260123",
-     "--local-dir", "/kaggle/working/ckpt/HeartCodec-oss"])
+     "--local-dir", "/kaggle/temp/ckpt/HeartCodec-oss"])
 
 run([
-    sys.executable, "/kaggle/working/heartlib/examples/run_music_generation.py",
-    "--model_path=/kaggle/working/ckpt",
+    sys.executable, "/kaggle/temp/heartlib/examples/run_music_generation.py",
+    "--model_path=/kaggle/temp/ckpt",
     "--version=3B",
     "--lyrics=/kaggle/working/lyrics.txt",
     "--tags=/kaggle/working/tags.txt",
