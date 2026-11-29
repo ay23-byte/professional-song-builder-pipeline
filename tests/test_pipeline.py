@@ -324,3 +324,78 @@ def test_two_pass_mastering_uses_measured_loudnorm_values(tmp_path, monkeypatch)
     assert report["status"] == "mastered"
     assert report["measured_output"]["integrated_lufs"] == "-14.0"
     assert destination.read_bytes() == b"mastered"
+
+def _write_fluidsynth_wav(path, sample_rate=44100, seconds=1.0, amplitude=0.2):
+    import numpy as np
+
+    count = int(sample_rate * seconds)
+    t = np.arange(count) / sample_rate
+    mono = (amplitude * np.sin(2 * np.pi * 220 * t) * 32767).astype("<i2")
+    stereo = np.column_stack([mono, mono])
+    with wave.open(str(path), "wb") as output:
+        output.setnchannels(2)
+        output.setsampwidth(2)
+        output.setframerate(sample_rate)
+        output.writeframes(stereo.tobytes())
+
+
+def _configure_fake_fluidsynth(monkeypatch, tmp_path, writer):
+    from song_builder import audio
+
+    soundfont = tmp_path / "bank.sf2"
+    midi = tmp_path / "arrangement.mid"
+    soundfont.write_bytes(b"test bank")
+    midi.write_bytes(b"MThd test")
+    monkeypatch.setenv("SONG_BUILDER_SOUNDFONT", str(soundfont))
+    monkeypatch.setattr(audio.shutil, "which", lambda _name: "/usr/bin/fluidsynth")
+
+    def fake_run(command, **kwargs):
+        assert command[0] == "/usr/bin/fluidsynth"
+        assert kwargs["timeout"] == 600
+        generated = tmp_path / "generated.wav"
+        writer(generated)
+        target_index = command.index("-F") + 1
+        generated.replace(command[target_index])
+        return type("Result", (), {"stderr": "FluidSynth test", "stdout": ""})()
+
+    monkeypatch.setattr(audio.subprocess, "run", fake_run)
+    return midi, tmp_path / "fluidsynth-output.wav"
+
+
+def test_fluidsynth_render_is_accepted_only_after_wav_validation(monkeypatch, tmp_path):
+    from song_builder.audio import _render_with_soundfont
+
+    midi, target = _configure_fake_fluidsynth(
+        monkeypatch, tmp_path, lambda path: _write_fluidsynth_wav(path),
+    )
+    report = _render_with_soundfont(midi, target, 44100)
+    assert report["renderer"] == "fluidsynth_soundfont"
+    assert report["render_validation"] == {
+        "wav_readable": True, "stereo_pcm16": True,
+        "requested_sample_rate_matched": True,
+        "non_silent": True, "content_quality_audited": False,
+    }
+    assert report["duration_seconds"] == pytest.approx(1.0)
+
+
+def test_fluidsynth_silent_render_is_rejected_and_removed(monkeypatch, tmp_path):
+    from song_builder.audio import _render_with_soundfont
+
+    midi, target = _configure_fake_fluidsynth(
+        monkeypatch, tmp_path, lambda path: _write_fluidsynth_wav(path, amplitude=0.0),
+    )
+    with pytest.raises(RuntimeError, match="silent audio"):
+        _render_with_soundfont(midi, target, 44100)
+    assert not target.exists()
+
+
+def test_fluidsynth_sample_rate_mismatch_is_rejected(monkeypatch, tmp_path):
+    from song_builder.audio import _render_with_soundfont
+
+    midi, target = _configure_fake_fluidsynth(
+        monkeypatch, tmp_path,
+        lambda path: _write_fluidsynth_wav(path, sample_rate=48000),
+    )
+    with pytest.raises(RuntimeError, match="sample-rate mismatch"):
+        _render_with_soundfont(midi, target, 44100)
+    assert not target.exists()
