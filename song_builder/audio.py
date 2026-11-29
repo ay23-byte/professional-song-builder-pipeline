@@ -4,6 +4,9 @@ This is an original electronic/synthesized render, not a SoundFont or recorded-i
 substitute. A licensed SoundFont/FluidSynth adapter can be added independently later.
 """
 import math
+import os
+import shutil
+import subprocess
 import wave
 from pathlib import Path
 
@@ -67,8 +70,53 @@ def _add_drum(buffer, start, kind, velocity, sample_rate, rng):
     buffer[first:last] += sound * level * (0.12 if kind != "hat" else 0.045)
 
 
-def render_instrumental_wav(arrangement, path, sample_rate=44100):
-    """Render the arrangement as stereo 16-bit PCM with peak protection."""
+def _render_with_soundfont(midi_path, target, sample_rate):
+    """Render with a user-supplied licensed SoundFont when FluidSynth is configured."""
+    soundfont = os.environ.get("SONG_BUILDER_SOUNDFONT")
+    if not soundfont:
+        return None
+    executable = shutil.which("fluidsynth")
+    if not executable:
+        raise RuntimeError("SONG_BUILDER_SOUNDFONT is set but FluidSynth is not installed.")
+    soundfont_path = Path(soundfont).expanduser()
+    if not soundfont_path.is_file():
+        raise FileNotFoundError(f"Configured SoundFont does not exist: {soundfont_path}")
+    if midi_path is None or not Path(midi_path).is_file():
+        raise FileNotFoundError("A MIDI arrangement is required for SoundFont rendering.")
+    subprocess.run(
+        [
+            executable, "-ni", "-T", "wav", "-O", "s16", "-r", str(sample_rate),
+            "-F", str(target), str(soundfont_path), str(midi_path),
+        ],
+        check=True, capture_output=True,
+    )
+    with wave.open(str(target), "rb") as rendered:
+        if rendered.getnchannels() != 2 or rendered.getsampwidth() != 2:
+            raise RuntimeError("FluidSynth must produce stereo 16-bit PCM WAV output.")
+        frames = rendered.readframes(rendered.getnframes())
+        sample_count = rendered.getnframes()
+        channels = rendered.getnchannels()
+        sample_rate_out = rendered.getframerate()
+    samples = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
+    peak = float(np.max(np.abs(samples))) if samples.size else 0.0
+    rms = float(np.sqrt(np.mean(np.square(samples)))) if samples.size else 0.0
+    return {
+        "renderer": "fluidsynth_soundfont", "sample_rate": sample_rate_out,
+        "channels": channels, "bit_depth": 16,
+        "duration_seconds": sample_count / sample_rate_out,
+        "peak_dbfs": round(20 * math.log10(max(peak, 1e-9)), 2),
+        "rms_dbfs": round(20 * math.log10(max(rms, 1e-9)), 2),
+        "mastering_note": "SoundFont render; peak/RMS measured, not LUFS-certified mastering.",
+    }
+
+
+def render_instrumental_wav(arrangement, path, sample_rate=44100, midi_path=None):
+    """Render stereo 16-bit PCM; prefer configured FluidSynth/SoundFont, else CPU synth."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    soundfont_report = _render_with_soundfont(midi_path, target, sample_rate)
+    if soundfont_report is not None:
+        return soundfont_report
     bpm = arrangement["bpm"]
     beat_seconds = 60.0 / bpm
     duration = float(arrangement["duration_seconds"])
@@ -96,8 +144,6 @@ def render_instrumental_wav(arrangement, path, sample_rate=44100):
     stereo[:, 0] = mono * (1.0 - pan)
     stereo[:, 1] = mono * (1.0 + pan)
     pcm = np.clip(stereo * 32767.0, -32768, 32767).astype("<i2")
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(target), "wb") as output:
         output.setnchannels(2)
         output.setsampwidth(2)
@@ -105,7 +151,7 @@ def render_instrumental_wav(arrangement, path, sample_rate=44100):
         output.writeframes(pcm.tobytes())
     rms = float(np.sqrt(np.mean(np.square(mono)))) if mono.size else 0.0
     return {
-        "sample_rate": sample_rate, "channels": 2, "bit_depth": 16,
+        "renderer": "cpu_synth", "sample_rate": sample_rate, "channels": 2, "bit_depth": 16,
         "duration_seconds": len(mono) / sample_rate,
         "peak_dbfs": round(20 * math.log10(max(peak, 1e-9)), 2),
         "rms_dbfs": round(20 * math.log10(max(rms, 1e-9)), 2),
