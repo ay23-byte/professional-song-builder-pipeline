@@ -4,7 +4,6 @@ This checks score/lyric readiness only. It does not synthesize or render singing
 """
 from .composition import make_arrangement
 from .lyrics import parse_lyric_entries
-from .openutau import _lyrics_as_entries
 
 
 def inspect_vocal_readiness(brief):
