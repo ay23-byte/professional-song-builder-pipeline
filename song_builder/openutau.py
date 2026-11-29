@@ -111,7 +111,10 @@ def export_ustx(brief: SongBrief, output, singer_id: str, phonemizer: str):
     return {
         "project": str(target),
         "notes": len(project["voice_parts"][0]["notes"]),
-        "lyrics_tokens": len(_lyrics_as_entries(brief.lyrics, brief.lyric_alignment)),
+        "lyrics_tokens": len(_lyrics_as_entries(brief.lyrics, brief.lyric_alignment, brief.effective_languages)),
+        "lyric_language_counts": parse_lyric_entries(
+            brief.lyrics, brief.lyric_alignment, brief.effective_languages
+        )["language_counts"],
         "lyric_alignment": brief.lyric_alignment,
         "singer_id": singer_id.strip(),
         "phonemizer": phonemizer.strip(),
