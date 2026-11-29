@@ -47,7 +47,7 @@ def inspect_vocal_readiness(brief):
     if brief.code_switching or len(lyric_analysis["language_counts"]) > 1 or len(brief.effective_languages) > 1:
         warnings.append(
             "Mixed-language lyrics need phoneme-by-phoneme review; one phonemizer may "
-            "not correctly pronounce every language in the same track."
+            "not correctly pronounce every language in the same track. OpenUtau currently uses one phonemizer per track; use a genuinely multilingual phonemizer/voicebank or manual phoneme overrides."
         )
     if any(tag.lower() in {"hi", "hi-latn"} or tag.lower().startswith("hi-")
            for tag in brief.effective_languages):
