@@ -16,7 +16,7 @@ from pathlib import Path
 from .brief import SongBrief
 
 CHART_URL = "https://rss.applemarketingtools.com/api/v2/{country}/music/most-played/{limit}/songs.json"
-DEFAULT_MODELS = {"gemini": "gemini-2.5-flash", "groq": "openai/gpt-oss-20b"}
+DEFAULT_MODELS = {"gemini": "gemini-3.8-flash", "groq": "openai/gpt-oss-20b"}
 COUNTRIES = {"in", "us", "gb", "ca", "au", "jp", "kr", "de", "fr", "br", "mx"}
 
 
