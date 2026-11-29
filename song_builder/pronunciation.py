@@ -28,7 +28,7 @@ def load_pronunciation_lexicon(path):
         if not isinstance(language, str) or not language.strip():
             raise ValueError("lexicon language keys must be non-empty language tags")
         if not isinstance(words, dict):
-            raise ValueError(f"lexicon language {language!r} must map words to phoneme lists")
+            raise TypeError(f"lexicon language {language!r} must map words to phoneme lists")
         normalized[language] = {}
         for word, phonemes in words.items():
             if not isinstance(word, str) or not word.strip():
