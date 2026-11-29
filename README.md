@@ -36,8 +36,9 @@ steps on a GitHub-hosted runner. It uploads the generated files as the
 `song-builder-output` artifact for 14 days.
 
 Add `GEMINI_API_KEY` and/or `GROQ_API_KEY` in repository Actions secrets.
-Vocal/both builds currently stop at the real-singing-renderer boundary; they
-do not fabricate singing or require a local IDE. See
+Vocal/both builds can invoke an optional real renderer configured with the
+`SONG_BUILDER_SINGING_RENDERER` Actions secret; without a compatible renderer
+they stop at the singing boundary and never fabricate vocals. See
 [GitHub Actions song creation](docs/GITHUB_ACTIONS_SONG_CREATION.md).
 
 ## Quick start
