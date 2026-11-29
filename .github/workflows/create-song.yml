@@ -238,13 +238,14 @@ jobs:
               )
           print(f"Audio validation passed: {actual:.1f}s, requested {requested}s.")
           PY
-          python - <<'PY'
+          DURATION_SECONDS="$duration" python - <<'PY'
           import json
+          import os
           from pathlib import Path
           path = Path("output/song/heartmula_render_report.json")
           report = json.loads(path.read_text(encoding="utf-8"))
           report["container_audio_validation"] = "passed"
-          report["audio_duration_seconds"] = float("$duration")
+          report["audio_duration_seconds"] = float(os.environ["DURATION_SECONDS"])
           path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
           PY
 
