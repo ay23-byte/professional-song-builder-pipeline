@@ -9,7 +9,7 @@ def test_prosody_reports_possible_english_stress_on_offbeat():
             "line": 1, "section": "Verse",
             "assignments": [{
                 "word": "together", "syllable": "to", "syllable_index": 0,
-                "language": "en", "is_stressed": True, "beat": 0.5, "duration_beats": 0.75,
+                "language": "en", "is_stressed": True, "beat": 0.25, "duration_beats": 0.75,
                 "midi_note": 64,
             }],
         }],
