@@ -13,8 +13,8 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .brief import SongBrief
 from .api_resilience import is_transient_provider_error, open_url_with_retry
+from .brief import SongBrief
 
 CHART_URL = "https://rss.applemarketingtools.com/api/v2/{country}/music/most-played/{limit}/songs.json"
 DEFAULT_MODELS = {"gemini": "gemini-3.8-flash", "groq": "openai/gpt-oss-20b"}
@@ -33,7 +33,7 @@ def fetch_chart(country: str = "in", limit: int = 25, timeout: int = 30) -> list
     url = CHART_URL.format(country=country, limit=limit)
     request = urllib.request.Request(url, headers={"User-Agent": "SongBuilder/0.1"})
     try:
-        with open_url_with_retry(request, timeout, provider, "analysis") as response:
+        with open_url_with_retry(request, timeout, "Apple Music", "chart") as response:
             payload = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         raise RuntimeError(f"Apple Music chart returned HTTP {error.code}") from None
