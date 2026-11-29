@@ -35,6 +35,10 @@ The package preserves `vocal.wav` and `instrumental.wav` as separate stems and c
 
 The OpenUtau exporter does not claim that an unrendered project is a vocal track. Voicebank language support and licensing vary; Hindi/Hinglish pronunciation is not guaranteed.
 
+## Musical meter support
+
+Arrangements, MIDI time-signature metadata, audio duration, and OpenUtau vocal-score timing now share support for 2/4, 3/4, 4/4, 6/8, and 12/8. See [meter-aware arrangements](docs/METER_AWARE_ARRANGEMENTS.md).
+
 ## Instrumental quality boundary
 
 The built-in instrumental audio is an original CPU-synthesized preview, not a recording of real instruments or a SoundFont production. A licensed SoundFont can be used through FluidSynth; see [instrumental rendering](docs/INSTRUMENTAL_RENDERING.md).
