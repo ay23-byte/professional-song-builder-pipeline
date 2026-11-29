@@ -1,9 +1,6 @@
 import json
-import math
 import shlex
-import struct
 import sys
-import wave
 
 import pytest
 
