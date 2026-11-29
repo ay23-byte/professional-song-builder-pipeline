@@ -51,5 +51,5 @@ def test_prosody_flags_short_phrase_ending_without_modifying_alignment():
 
 
 def test_prosody_rejects_invalid_alignment():
-    with pytest.raises(ValueError, match="lines list"):
+    with pytest.raises(TypeError, match="lines list"):
         analyze_prosody({})
