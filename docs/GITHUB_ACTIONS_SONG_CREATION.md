@@ -34,7 +34,7 @@ The run uses the existing research-led creation command:
 3. Select an original creative direction (genre, mood, tempo, key, meter).
 4. Generate original lyrics for vocal/both songs.
 5. Compose the arrangement and create MIDI, lyric alignment, and prosody reports.
-6. Build an instrumental package, or prepare the vocal score/handoff files.
+6. Build an instrumental package, or prepare the vocal brief/lyrics for remote full-song generation.
 
 The artifact includes the brief, research report, song direction, lyrics, and
 whatever arrangement/audio/package files were successfully generated. FFmpeg
@@ -81,10 +81,10 @@ Therefore:
 - It never labels speech TTS, an unrendered OpenUtau score, or a placeholder as
   actual singing.
 
-A later GitHub-only singing-engine phase must add a runner-compatible,
-license-compatible singing model and pass real audio tests for each language
-before the workflow can claim a finished vocal master. No local IDE step will
-be introduced as a workaround.
+The remote HeartMuLa render is now integrated for vocal/both requests. The first
+Kaggle run and language-specific listening checks are still required before the
+pipeline can claim production-ready Hindi, English, or Hinglish vocals. No local
+IDE step will be introduced as a workaround.
 
 
 ## Free remote GPU singing and full-song generation
