@@ -9,6 +9,24 @@ An open-source, zero-paid-API-first pipeline for creating original songs and ins
 > two-pass FFmpeg loudness mastering is available when FFmpeg is installed; it is not a substitute
 > for creative mastering or listening review.
 
+## One-command song creation
+
+The `create-song` command connects current chart research, AI music direction,
+original multilingual lyrics, composition, and the configured singing path:
+
+```powershell
+song-builder create-song --brief examples/hindi_hinglish_vocal_brief.json --output output/new-song --provider auto --singer-registry singer_profiles.json --singer-profile my-multilingual-singer --check-voicebank-paths
+```
+
+For vocal songs, this prepares a selected OpenUtau score bundle unless a real
+external singing renderer is configured. It does not pretend that a prepared
+score is a rendered vocal. With an external renderer, it validates the WAV
+format, assembles the mix and master, and still requires listening review.
+Instrumental briefs skip lyrics and create an instrumental package.
+
+See [Unified song creation workflow](docs/UNIFIED_SONG_WORKFLOW.md) for all
+completion states, provider behavior, and examples.
+
 ## Quick start
 
 ~~~bash
