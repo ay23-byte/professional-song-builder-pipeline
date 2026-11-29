@@ -25,8 +25,10 @@ def _section_for_bar(bar, bars):
         (0.48, "verse"), (0.66, "chorus"), (0.82, "bridge"),
         (0.90, "final_chorus"), (0.97, "outro"),
     ]
+    if bar == bars - 1:
+        return "outro"
     fraction = bar / max(1, bars)
-    section = "outro"
+    section = "intro"
     for threshold, name in points:
         if fraction >= threshold:
             section = name
@@ -125,7 +127,7 @@ def write_midi(data, path):
             events.extend([(start, bytes([0x90, note, velocity])), (end, bytes([0x80, note, 0]))])
         tracks.append(make_track(events))
     drum_events = []
-    drum_map = {"kick": 36, "snare":  snare_note if False else 38, "hat": 42}
+    drum_map = {"kick": 36, "snare": 38, "hat": 42}
     for item in data["tracks"]["drums"]:
         start = round(item["beat"] * ppq)
         note = drum_map[item["kind"]]
