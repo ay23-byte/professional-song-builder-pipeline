@@ -20,6 +20,20 @@ python -m song_builder.cli doctor
 python -m song_builder.cli build --brief examples/song_brief.json --output output/demo
 ~~~
 
+## Lyric-to-melody alignment
+
+Vocal builds with supplied lyrics now create `lyric_alignment.json`, mapping
+estimated Hindi/English/Hinglish syllables to lead melody MIDI notes. You can
+also run it separately:
+
+```powershell
+song-builder align-lyrics --brief output/new-song/directed_brief.json --lyrics output/new-song/lyrics.txt --arrangement output/new-song/arrangement.json --output output/new-song/lyric_alignment.json
+```
+
+This is a transparent heuristic mapping report, not a phonemizer or singing
+renderer. It does not yet optimize word stress, natural prosody, melisma or
+change the MIDI melody. See [Lyric-to-melody alignment](docs/LYRIC_MELODY_ALIGNMENT.md).
+
 ## Automatic AI music direction
 
 The Music Director uses your Gemini/Groq key and an existing research report to
