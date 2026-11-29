@@ -77,8 +77,6 @@ def _melody_for_bar(brief, bar, section, degree, triad, root, scale, beats_per_b
             if previous_degree is not None and abs(selected_degree - previous_degree) > 3:
                 selected_degree = (previous_degree + (1 if selected_degree > previous_degree else -1)) % 7
         octave_lift = 12 if section in {"chorus", "final_chorus"} else 0
-        if section == "bridge":
-            octave_lift = -0 if phrase_bar % 2 == 0 else 0
         note = 72 + root + scale[selected_degree] + octave_lift
         events.append({
             "beat": bar * beats_per_bar + beat,
@@ -195,6 +193,15 @@ def make_arrangement(brief: SongBrief):
         "time_signature": brief.time_signature,
         "quarter_beats_per_bar": beats_per_bar,
         "groove_profile": brief.genre,
+        "melody_design": {
+            "engine": "phrase_aware_chord_targeted_v1",
+            "four_bar_motif_contour": list(MELODIC_CONTOURS[brief.mood]),
+            "strong_beats": "chord tones",
+            "weak_beats": "scale-step passing tones",
+            "chorus_octave_lift": True,
+            "evidence_boundary": "Procedural composition; not a learned model or a human performance.",
+        },
+        "harmonic_progression_degrees": list(progression),
         "duration_seconds": duration, "sections": sections, "chords": chords,
         "tracks": {"lead": melody, "bass": bass, "pad": pad, "drums": drums},
         "melody": melody,
