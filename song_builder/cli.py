@@ -234,7 +234,7 @@ def main():
             report = analyze_prosody(alignment_data)
             target = Path(args.output)
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+            target.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             report["output_file"] = str(target)
             print(json.dumps(report, indent=2, ensure_ascii=False))
         except (OSError, json.JSONDecodeError, ValueError) as exc:
