@@ -14,9 +14,19 @@ TICKS_PER_BEAT = 480
 USTX_VERSION = "0.9"
 
 
-def _lyrics_as_words(lyrics):
-    """Remove section labels and split supplied lyrics into phonemizer input tokens."""
+def _lyrics_as_entries(lyrics, alignment="word"):
+    """Parse supplied lyrics into phonemizer entries or explicit note-aligned entries."""
     without_headers = re.sub(r"(?m)^\s*\[[^\]]+\]\s*$", " ", lyrics)
+    if alignment == "note":
+        if "|" not in without_headers:
+            raise ValueError(
+                "lyric_alignment='note' requires '|' separators between note entries; "
+                "use '+' as an explicit sustained-syllable entry."
+            )
+        entries = [entry.strip() for entry in without_headers.split("|")]
+        if any(not entry for entry in entries):
+            raise ValueError("note-aligned lyrics contain an empty entry; remove repeated or trailing '|' separators.")
+        return entries
     return re.findall(r"[^\s]+", without_headers)
 
 
@@ -31,21 +41,21 @@ def make_ustx_project(brief: SongBrief, singer_id: str, phonemizer: str):
         raise ValueError("phonemizer is required; choose a phonemizer installed in OpenUtau.")
     if not brief.lyrics.strip():
         raise ValueError("Real singing requires supplied lyrics; no narration or placeholder lyrics are generated.")
-    words = _lyrics_as_words(brief.lyrics)
-    if not words:
-        raise ValueError("No lyric words found after removing section labels.")
+    entries = _lyrics_as_entries(brief.lyrics, brief.lyric_alignment)
+    if not entries:
+        raise ValueError("No lyric entries found after removing section labels.")
 
     arrangement = make_arrangement(brief)
     melody = arrangement["tracks"]["lead"]
-    if len(words) > len(melody):
+    if len(entries) > len(melody):
         raise ValueError(
-            f"Brief contains {len(words)} lyric tokens but the score has {len(melody)} melody notes. "
+            f"Brief contains {len(entries)} lyric entries but the score has {len(melody)} melody notes. "
             "Shorten lyrics or increase duration/tempo density before exporting."
         )
 
     notes = []
     for index, event in enumerate(melody):
-        lyric = words[index] if index < len(words) else "+"
+        lyric = entries[index] if index < len(entries) else "+"
         notes.append({
             "position": round(event["beat"] * TICKS_PER_BEAT),
             "duration": max(60, round(event["duration_beats"] * TICKS_PER_BEAT)),
@@ -68,7 +78,7 @@ def make_ustx_project(brief: SongBrief, singer_id: str, phonemizer: str):
         "name": brief.title,
         "ustx_version": USTX_VERSION,
         "resolution": TICKS_PER_BEAT,
-        "key": 0,  # Notes already carry the requested chromatic key; use neutral key signature.
+        "key": 0,
         "time_signatures": [{
             "bar_position": 0, "beat_per_bar": beats_per_bar, "beat_unit": beat_unit,
         }],
@@ -111,7 +121,8 @@ def export_ustx(brief: SongBrief, output, singer_id: str, phonemizer: str):
     return {
         "project": str(target),
         "notes": len(project["voice_parts"][0]["notes"]),
-        "lyrics_tokens": len(_lyrics_as_words(brief.lyrics)),
+        "lyrics_tokens": len(_lyrics_as_entries(brief.lyrics, brief.lyric_alignment)),
+        "lyric_alignment": brief.lyric_alignment,
         "singer_id": singer_id.strip(),
         "phonemizer": phonemizer.strip(),
         "production_status": "openutau_project_exported_not_rendered",
