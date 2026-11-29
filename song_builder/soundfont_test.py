@@ -45,6 +45,11 @@ def run_soundfont_test(soundfont=None, output="soundfont-test.wav", sample_rate=
             midi, target, sample_rate, soundfont=soundfont, timeout=timeout,
         )
 
+    if report is None:
+        raise ValueError(
+            "No SoundFont configured. Pass --soundfont or set SONG_BUILDER_SOUNDFONT."
+        )
+
     return {
         "status": "soundfont_render_test_passed",
         "render_test_performed": True,
