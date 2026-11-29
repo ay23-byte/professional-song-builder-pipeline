@@ -13,6 +13,7 @@ from .openutau_bundle import prepare_openutau_bundle
 from .openutau_preflight import inspect_openutau_installation
 from .pipeline import build_song
 from .pronunciation import inspect_pronunciation_coverage
+from .singer_profiles import inspect_singer_profiles, resolve_singer_profile
 from .singing_engines import singing_engine_report
 from .soundfont_preflight import inspect_soundfont
 from .soundfont_test import run_soundfont_test
@@ -77,6 +78,14 @@ def main():
     pronunciation = sub.add_parser("pronunciation-check")
     pronunciation.add_argument("--brief", required=True)
     pronunciation.add_argument("--lexicon", required=True, help="user-authored version-1 JSON pronunciation lexicon")
+    profiles = sub.add_parser(
+        "singer-profiles",
+        help="list and validate user-configured singers and language coverage",
+    )
+    profiles.add_argument("--registry", required=True, help="user-maintained singer_profiles.json")
+    profiles.add_argument("--brief", help="optional brief to check exact language coverage")
+    profiles.add_argument("--profile", help="optional profile ID to resolve")
+    profiles.add_argument("--check-voicebank-paths", action="store_true")
     engines = sub.add_parser("singing-engines")
     engines.add_argument("--brief", help="optional song brief for requested-language fit analysis")
     soundfont_check = sub.add_parser("soundfont-preflight")
@@ -112,6 +121,9 @@ def main():
     bundle.add_argument("--language-singer", action="append", default=[], metavar="LANG=ID")
     bundle.add_argument("--language-phonemizer", action="append", default=[], metavar="LANG=NAME")
     bundle.add_argument("--lexicon", help="optional user-authored pronunciation lexicon JSON")
+    bundle.add_argument("--singer-registry", help="optional user-maintained singer profile registry")
+    bundle.add_argument("--singer-profile", help="profile ID to select from --singer-registry")
+    bundle.add_argument("--check-voicebank-paths", action="store_true")
     track_mix = sub.add_parser("mix-openutau-tracks")
     track_mix.add_argument("--manifest", required=True, help="render-manifest.json from prepare-openutau")
     track_mix.add_argument("--track-wav", action="append", required=True, metavar="LANG=PATH")
@@ -215,6 +227,14 @@ def main():
         print(json.dumps(inspect_vocal_readiness(load_brief(args.brief)), indent=2))
     elif args.command == "pronunciation-check":
         print(json.dumps(inspect_pronunciation_coverage(load_brief(args.brief), args.lexicon), indent=2, ensure_ascii=False))
+    elif args.command == "singer-profiles":
+        try:
+            languages = load_brief(args.brief).effective_languages if args.brief else ()
+            print(json.dumps(inspect_singer_profiles(
+                args.registry, languages, args.profile, args.check_voicebank_paths,
+            ), indent=2, ensure_ascii=False))
+        except (FileNotFoundError, RuntimeError, ValueError, StopIteration) as exc:
+            parser.error(str(exc))
     elif args.command == "singing-engines":
         brief = load_brief(args.brief) if args.brief else None
         print(json.dumps(singing_engine_report(brief), indent=2, ensure_ascii=False))
@@ -234,12 +254,34 @@ def main():
             parser.error("--expected-duration must be positive")
         print(json.dumps(inspect_vocal_audio(args.wav, args.expected_duration), indent=2))
     elif args.command == "prepare-openutau":
-        print(json.dumps(prepare_openutau_bundle(
-            load_brief(args.brief), args.output, args.singer_id, args.phonemizer,
-            parse_language_map(args.language_singer, "--language-singer"),
-            parse_language_map(args.language_phonemizer, "--language-phonemizer"),
-            args.lexicon,
-        ), indent=2, ensure_ascii=False))
+        try:
+            brief = load_brief(args.brief)
+            language_singers = parse_language_map(args.language_singer, "--language-singer")
+            language_phonemizers = parse_language_map(args.language_phonemizer, "--language-phonemizer")
+            singer_selection = None
+            if args.singer_profile:
+                if not args.singer_registry:
+                    parser.error("--singer-profile requires --singer-registry")
+                singer_selection = resolve_singer_profile(
+                    args.singer_registry, args.singer_profile,
+                    brief.effective_languages, args.check_voicebank_paths,
+                )
+                for language, singer_id in singer_selection["language_singers"].items():
+                    if language in language_singers and language_singers[language] != singer_id:
+                        parser.error(f"--language-singer conflicts with singer profile for {language}")
+                    language_singers[language] = singer_id
+                for language, phonemizer in singer_selection["language_phonemizers"].items():
+                    if language in language_phonemizers and language_phonemizers[language] != phonemizer:
+                        parser.error(f"--language-phonemizer conflicts with singer profile for {language}")
+                    language_phonemizers[language] = phonemizer
+            result = prepare_openutau_bundle(
+                brief, args.output, args.singer_id, args.phonemizer,
+                language_singers, language_phonemizers, args.lexicon,
+            )
+            result["singer_selection"] = singer_selection
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+        except (FileNotFoundError, RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
     elif args.command == "mix-openutau-tracks":
         print(json.dumps(mix_openutau_language_tracks(
             args.manifest,
