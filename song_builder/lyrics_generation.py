@@ -134,15 +134,105 @@ def validate_generated_lyrics(payload: dict, brief: SongBrief) -> dict:
     }
 
 
+
+REMOTE_DEFAULT_MODELS = {
+    "gemini": "gemini-2.5-flash",
+    "groq": "llama-3.3-70b-versatile",
+}
+
+
+def _remote_lyrics(brief: SongBrief, provider: str, model: str | None, timeout: int) -> dict:
+    """Generate validated structured lyrics through Gemini or Groq."""
+    key_name = "GEMINI_API_KEY" if provider == "gemini" else "GROQ_API_KEY"
+    key = os.getenv(key_name)
+    if not key:
+        raise ValueError(f"{key_name} is required for provider={provider}")
+    selected_model = model or REMOTE_DEFAULT_MODELS[provider]
+    prompt = _prompt_for(brief)
+    if provider == "gemini":
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{selected_model}:generateContent"
+        )
+        request_body = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.85, "maxOutputTokens": 4096},
+        }
+        headers = {"x-goog-api-key": key}
+    else:
+        url = "https://api.groq.com/openai/v1/chat/completions"
+        request_body = {
+            "model": selected_model,
+            "messages": [
+                {"role": "system", "content": "Follow the structured JSON songwriting format exactly."},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": 0.85,
+            "max_tokens": 4096,
+            "response_format": {"type": "json_object"},
+        }
+        headers = {"Authorization": f"Bearer {key}"}
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(request_body).encode("utf-8"),
+        headers={**headers, "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace")[:800]
+        raise RuntimeError(f"{provider} API returned HTTP {error.code}: {detail}") from None
+    except urllib.error.URLError as error:
+        raise RuntimeError(f"could not reach {provider} API: {error.reason}") from None
+    except (TimeoutError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"{provider} lyrics request failed: {error}") from error
+    try:
+        if provider == "gemini":
+            content = "\n".join(
+                part["text"] for part in body["candidates"][0]["content"]["parts"]
+                if "text" in part
+            )
+        else:
+            content = body["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError):
+        raise RuntimeError(f"{provider} returned an empty or unexpected response") from None
+    if not isinstance(content, str) or not content.strip():
+        raise RuntimeError(f"{provider} returned empty lyric content")
+    result = validate_generated_lyrics(_extract_json(content), brief)
+    result.update({
+        "model": selected_model,
+        "provider": provider,
+        "cost": "provider_free_tier_if_available",
+        "duration_target_seconds": brief.duration_seconds,
+        "note": (
+            "Lyrics were generated and structurally checked. Provider quotas may apply. "
+            "This does not verify melody fit, phonemes, pronunciation, or sung audio."
+        ),
+    })
+    return result
+
+
 def generate_lyrics(
     brief: SongBrief,
     output: str | Path,
     model: str | None = None,
     base_url: str | None = None,
     timeout: int = 300,
+    provider: str = "local",
 ) -> dict:
     """Generate lyrics using a locally running Ollama-compatible chat API."""
     brief.validate()
+    if provider == "auto":
+        if os.getenv("GEMINI_API_KEY"):
+            provider = "gemini"
+        elif os.getenv("GROQ_API_KEY"):
+            provider = "groq"
+        else:
+            provider = "local"
+    if provider not in {"local", "gemini", "groq"}:
+        raise ValueError("provider must be local, gemini, groq, or auto")
     if brief.song_type == "instrumental" or brief.lyrics_mode == "instrumental":
         raise ValueError("AI lyric generation requires a vocal or both song brief")
     if timeout < 1:
