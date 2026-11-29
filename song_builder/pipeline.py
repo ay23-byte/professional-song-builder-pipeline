@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .audio import render_instrumental_wav
 from .composition import make_arrangement, save_arrangement, write_midi
+from .lyric_alignment import align_lyrics_to_melody
 from .mastering import master_wav
 from .mixing import assemble_vocal_mix, preserve_vocal_stem
 from .singing_backend import render_with_external_backend
@@ -34,6 +35,15 @@ def build_song(brief, output, vocal_wav=None, singing_renderer=None,
     lyrics_path = out / "lyrics.txt"
     save_arrangement(arrangement, arrangement_path)
     write_midi(arrangement, midi_path)
+    lyric_alignment = None
+    if brief.song_type in {"vocal", "both"} and brief.lyrics.strip():
+        lyric_alignment = align_lyrics_to_melody(
+            brief.lyrics, arrangement, brief.effective_languages
+        )
+        (out / "lyric_alignment.json").write_text(
+            json.dumps(lyric_alignment, ensure_ascii=False, indent=2) + "\\n",
+            encoding="utf-8",
+        )
     audio_report = render_instrumental_wav(
         arrangement, out / "instrumental.wav", midi_path=midi_path
     )
@@ -93,6 +103,7 @@ def build_song(brief, output, vocal_wav=None, singing_renderer=None,
         "sections": arrangement["sections"],
         "audio_render": audio_report,
         "singing_render": vocal_report,
+        "lyric_alignment": lyric_alignment,
         "vocal_audio_quality": vocal_audio_quality,
         "vocal_mix": master_report.get("mix") if master_report and "mix" in master_report else None,
         "mastering": master_report.get("mastering") if master_report else None,
@@ -100,6 +111,7 @@ def build_song(brief, output, vocal_wav=None, singing_renderer=None,
         "limitations": [
             "The instrumental renderer is a synthesized preview unless a licensed SoundFont is configured.",
             "An external singing renderer is user-installed and must independently support the requested language and score format.",
+            "Lyric alignment uses heuristic syllable estimates and does not generate phonemes or alter MIDI notes.",
             "A rendered vocal WAV is preserved unchanged as a separate stem.",
             "Two-pass FFmpeg loudnorm is applied when FFmpeg is installed; otherwise the premaster is copied unchanged.",
             "Loudness normalization does not replace creative EQ, de-essing, vocal compression, tuning, timing, or listening review.",
