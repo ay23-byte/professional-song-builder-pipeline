@@ -3,7 +3,7 @@
 This checks score/lyric readiness only. It does not synthesize or render singing.
 """
 from .composition import make_arrangement
-from .openutau import _lyrics_as_words
+from .openutau import _lyrics_as_entries
 
 
 def inspect_vocal_readiness(brief):
@@ -14,23 +14,32 @@ def inspect_vocal_readiness(brief):
 
     arrangement = make_arrangement(brief)
     melody_notes = len(arrangement["tracks"]["lead"])
-    lyric_tokens = _lyrics_as_words(brief.lyrics)
     warnings = []
     blockers = []
+    try:
+        lyric_entries = _lyrics_as_entries(brief.lyrics, brief.lyric_alignment)
+    except ValueError as error:
+        lyric_entries = []
+        blockers.append(str(error))
 
     if not brief.lyrics.strip():
         blockers.append(
             "No lyrics are supplied. Automatic lyric generation is not implemented; "
             "provide lyrics before exporting a singing score."
         )
-    if len(lyric_tokens) > melody_notes:
+    if len(lyric_entries) > melody_notes:
         blockers.append(
-            f"{len(lyric_tokens)} lyric tokens exceed {melody_notes} melody notes. "
+            f"{len(lyric_entries)} lyric entries exceed {melody_notes} melody notes. "
             "Shorten the lyrics or increase note capacity before export."
         )
-    if len(lyric_tokens) < melody_notes and lyric_tokens:
+    if brief.lyric_alignment == "note":
         warnings.append(
-            f"{melody_notes - len(lyric_tokens)} melody notes will use OpenUtau's '+' "
+            "Note-aligned entries are assigned one-to-one to melody notes. Review every "
+            "syllable and '+' sustain in OpenUtau; this mode does not syllabify words."
+        )
+    elif len(lyric_entries) < melody_notes and lyric_entries:
+        warnings.append(
+            f"{melody_notes - len(lyric_entries)} melody notes will use OpenUtau's '+' "
             "extension; inspect sustained syllables and melisma manually."
         )
     if brief.code_switching or len(brief.effective_languages) > 1:
@@ -48,11 +57,12 @@ def inspect_vocal_readiness(brief):
     return {
         "song_type": brief.song_type,
         "languages": list(brief.effective_languages),
+        "lyric_alignment": brief.lyric_alignment,
         "time_signature": brief.time_signature,
         "duration_seconds": arrangement["duration_seconds"],
         "melody_note_count": melody_notes,
-        "lyric_token_count": len(lyric_tokens),
-        "unassigned_melody_notes": max(0, melody_notes - len(lyric_tokens)),
+        "lyric_token_count": len(lyric_entries),
+        "unassigned_melody_notes": max(0, melody_notes - len(lyric_entries)),
         "blockers": blockers,
         "warnings": warnings,
         "score_export_ready": not blockers,

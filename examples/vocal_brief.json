@@ -9,5 +9,6 @@
   "theme": "Finding courage after a difficult season",
   "song_type": "vocal",
   "lyrics_mode": "provided",
-  "lyrics": "[Verse 1]\nThe night is long but lights remain\nI find my feet and rise again\n[Chorus]\nI rise again beyond the rain\nA brighter dawn is calling my name"
+  "lyric_alignment": "note",
+  "lyrics": "[Verse 1]\\nThe | night | is | long | but | lights | re- | main | I | find | my | feet | and | rise | a- | gain\\n[Chorus]\\nI | rise | a- | gain | be- | yond | the | rain | A | bright- | er | dawn | is | call- | ing | my | name"
 }
