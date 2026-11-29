@@ -75,11 +75,13 @@ concurrency:
 jobs:
   create-song:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 360
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       SONG_BUILDER_SINGING_RENDERER: ${{ secrets.SONG_BUILDER_SINGING_RENDERER }}
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
       PYTHONUNBUFFERED: "1"
     steps:
       - name: Check out repository
@@ -188,6 +190,20 @@ jobs:
           fi
           song-builder "${args[@]}" | tee output/create-song-result.json
 
+      - name: Generate full song with HeartMuLa on a free Kaggle GPU
+        if: ${{ inputs.song_type == 'vocal' || inputs.song_type == 'both' }}
+        env:
+          SONG_DURATION: ${{ inputs.duration_seconds }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python scripts/run_kaggle_heartmula.py \
+            --brief output/song/directed_brief.json \
+            --lyrics output/song/lyrics.txt \
+            --output-dir output/song \
+            --run-id "$GITHUB_RUN_ID" \
+            --duration-seconds "$SONG_DURATION"
+
       - name: Write GitHub Actions run summary
         if: always()
         env:
@@ -203,10 +219,11 @@ jobs:
             echo "- Type: **$SONG_TYPE**"
             echo "- Languages: `$SONG_LANGUAGES`"
             echo "- Provider selection: **$SONG_PROVIDER**"
+            echo "- Singing engine: **HeartMuLa 3B on Kaggle GPU** (vocal/both only)"
             echo
             echo "Download the `song-builder-output` artifact below this run for generated files."
             echo
-            echo "For vocal/both requests, check `workflow_report.json`: a score or arrangement is not a sung vocal. This workflow will never substitute speech TTS or placeholder audio for singing."
+            echo "For vocal/both requests, download `heartmula_song.mp3` and listen to the actual generated track. `heartmula_render_report.json` records the engine and GPU; singing content and pronunciation are not marked verified until listening review."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload all generated files
