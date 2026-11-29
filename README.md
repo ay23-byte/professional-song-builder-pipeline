@@ -128,3 +128,16 @@ See docs/MASTERING.md.
 
 No paid API or model download is required. Third-party voicebanks and models are not bundled;
 check their individual licenses and terms before commercial use.
+
+### Mixed-language OpenUtau export
+
+A mixed Hindi/English/Hinglish brief can now export separate sparse vocal tracks, each with its own singer and phonemizer. This respects OpenUtau's one-phonemizer-per-track model instead of pretending one voicebank handles every language. Example:
+
+```bash
+song-builder export-openutau --brief examples/hindi_hinglish_vocal_brief.json --output output/multilingual.ustx \
+  --language-singer hi=YOUR_HINDI_SINGER_ID --language-phonemizer hi=YOUR_HINDI_PHONEMIZER \
+  --language-singer en=YOUR_ENGLISH_SINGER_ID --language-phonemizer en="English ARPAsing" \
+  --language-singer hi-Latn=YOUR_HINGLISH_SINGER_ID --language-phonemizer hi-Latn=YOUR_HINGLISH_PHONEMIZER
+```
+
+Every language used by the lyric must have a compatible installed singer and phonemizer. This creates an editable score only; it does not provide those voicebanks or automatically synthesize a vocal WAV. See [the OpenUtau mixed-language workflow](docs/OPENUTAU_SINGING_BRIDGE.md#mixed-hindi-english-hinglish-tracks).
