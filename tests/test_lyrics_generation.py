@@ -296,3 +296,31 @@ def test_default_gemini_lyrics_model_is_current_supported_model():
     from song_builder.lyrics_generation import REMOTE_DEFAULT_MODELS
 
     assert REMOTE_DEFAULT_MODELS["gemini"] == "gemini-3.8-flash"
+
+
+
+def test_groq_request_avoids_server_side_json_mode(monkeypatch, tmp_path):
+    from song_builder import lyrics_generation
+
+    monkeypatch.setenv("GROQ_API_KEY", "test-api-key")
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            return json.dumps({
+                "choices": [{"message": {"content": json.dumps(_payload(), ensure_ascii=False)}}]
+            }).encode()
+
+    captured = {}
+    def fake_urlopen(request, timeout):
+        captured["body"] = json.loads(request.data.decode())
+        return FakeResponse()
+
+    monkeypatch.setattr(lyrics_generation.urllib.request, "urlopen", fake_urlopen)
+    result = generate_lyrics(_brief(), tmp_path / "groq.txt", provider="groq")
+    assert "response_format" not in captured["body"]
+    assert result["provider"] == "groq"
+    assert result["validation"] == "structure_and_language_validated"
