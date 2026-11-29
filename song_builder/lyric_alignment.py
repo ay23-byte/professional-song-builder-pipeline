@@ -170,6 +170,7 @@ def align_lyrics_to_melody(
     return {
         "schema_version": 1,
         "engine": "deterministic_syllable_note_mapping_v1",
+        "time_signature": arrangement.get("time_signature", "4/4"),
         "alignment_method": "one estimated syllable per melody note, sequential by lyric line",
         "lines": aligned_lines,
         "summary": {
