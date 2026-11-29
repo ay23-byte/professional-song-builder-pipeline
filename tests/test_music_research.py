@@ -1,0 +1,92 @@
+import json
+
+import pytest
+
+from song_builder.brief import SongBrief
+from song_builder.music_research import (
+    _parse_analysis,
+    analyze_music_trends,
+    fetch_chart,
+)
+
+
+@pytest.fixture
+def brief():
+    return SongBrief.from_dict({
+        "title": "Nayi Subah", "theme": "hope after heartbreak",
+        "genre": "indian-fusion", "mood": "hopeful", "song_type": "vocal",
+        "lyrics_mode": "generate", "languages": ["hi", "en", "hi-Latn"],
+        "code_switching": True, "duration_seconds": 180,
+    })
+
+
+def _analysis():
+    return {
+        "trend_summary": "A varied current chart snapshot.",
+        "common_patterns": ["Multiple genres are represented."],
+        "lyric_storytelling_patterns": ["Insufficient lyric evidence from metadata alone."],
+        "arrangement_patterns": ["No audio was analyzed; avoid asserting arrangement facts."],
+        "recommended_direction": ["Build an original emotional arc."],
+        "originality_guardrails": ["Do not reuse reference hooks or lyrics."],
+        "confidence_limitations": ["Chart metadata is not audio or lyric evidence."],
+    }
+
+
+def test_parse_analysis_requires_complete_schema():
+    assert _parse_analysis(json.dumps(_analysis()))["trend_summary"]
+    with pytest.raises(ValueError):
+        _parse_analysis("{}")
+
+
+def test_fetch_chart_parses_metadata(monkeypatch):
+    payload = {"feed": {"results": [
+        {"name": "Track A", "artistName": "Artist A", "releaseDate": "2026-11-01",
+         "genres": [{"name": "Pop"}], "url": "https://music.apple.com/example"}
+    ]}}
+
+    class Response:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            return json.dumps(payload).encode()
+
+    monkeypatch.setattr("song_builder.music_research.urllib.request.urlopen",
+                        lambda *args, **kwargs: Response())
+    tracks = fetch_chart("in", 10)
+    assert tracks[0]["rank"] == 1
+    assert tracks[0]["title"] == "Track A"
+    assert tracks[0]["genres"] == ["Pop"]
+
+
+def test_fetch_chart_rejects_bad_country_and_limit():
+    with pytest.raises(ValueError):
+        fetch_chart("xx")
+    with pytest.raises(ValueError):
+        fetch_chart("in", 101)
+
+
+def test_analyze_saves_report_with_provider(brief, tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "not-real-test-key")
+    chart = [{"rank": 1, "title": "Track A", "artist": "Artist A",
+              "release_date": "2026-11-01", "genres": ["Pop"],
+              "album": "", "apple_music_url": "https://music.apple.com/a",
+              "source": "Apple Music public RSS chart"}]
+    monkeypatch.setattr("song_builder.music_research.fetch_chart", lambda *a: chart)
+    monkeypatch.setattr("song_builder.music_research._request_analysis",
+                        lambda *a: json.dumps(_analysis()))
+    output = tmp_path / "music_research_report.json"
+    result = analyze_music_trends(brief, output)
+    saved = json.loads(output.read_text(encoding="utf-8"))
+    assert result["provider"] == "gemini"
+    assert saved["tracks"][0]["artist"] == "Artist A"
+    assert saved["analysis"]["trend_summary"] == _analysis()["trend_summary"]
+    assert "not-real-test-key" not in output.read_text(encoding="utf-8")
+
+
+def test_no_key_fails_without_local_model(brief, tmp_path, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="Set GEMINI_API_KEY"):
+        analyze_music_trends(brief, tmp_path / "report.json")

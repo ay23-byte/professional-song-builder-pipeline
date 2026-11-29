@@ -273,3 +273,19 @@ You can use Gemini or Groq instead of installing Ollama. Set `GEMINI_API_KEY` or
 `--provider auto` prefers Gemini, then Groq, then local Ollama. It never silently
 fails over after a provider error. Free-tier quotas and eligible models are provider
 controlled. See [AI lyric generation](docs/AI_LYRIC_GENERATION.md).
+
+
+## Music trend research
+
+Research a current India public chart and produce an evidence-aware report before writing
+a new song:
+
+~~~powershell
+song-builder research-music --brief examples/hindi_hinglish_vocal_brief.json --output output/new-song/music_research_report.json
+~~~
+
+Use `--country us`, `--limit 50`, `--provider groq`, or `--reference-notes notes.txt`
+to customize the analysis. The free Apple Music RSS chart provides metadata only; the
+report does not pretend to have listened to songs or read their lyrics. User-supplied
+listening notes can support deeper script/storytelling comparisons. See
+[Music trend research](docs/MUSIC_TREND_RESEARCH.md).
