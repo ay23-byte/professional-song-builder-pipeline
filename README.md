@@ -68,8 +68,9 @@ song-builder build --brief examples/vocal_brief.json --output output/vocal-song 
 
 The renderer receives a JSON manifest containing the song brief, lyrics, generated MIDI,
 arrangement, output path, and required WAV format. It must produce non-silent 44.1 kHz
-16-bit PCM WAV. The adapter validates the output and fails closed on missing, silent,
-malformed, or incompatible audio. Read [the external renderer protocol](docs/EXTERNAL_SINGING_RENDERER.md)
+16-bit PCM WAV. The adapter validates the WAV format and rejects missing, silent, malformed, or incompatible
+files. Signal checks cannot prove that the renderer generated singing rather than speech or a tone;
+listen to every vocal before release. Read [the external renderer protocol](docs/EXTERNAL_SINGING_RENDERER.md)
 before connecting a model.
 
 This is an adapter—not an AI model. SoulX-Singer is being evaluated separately; its
