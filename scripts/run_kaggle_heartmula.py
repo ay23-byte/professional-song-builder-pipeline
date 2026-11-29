@@ -142,7 +142,7 @@ def run(command: list[str], *, check: bool = True, timeout: int | None = None) -
 def parse_kernel_status(status_output: str) -> str:
     """Extract Kaggle's terminal/current status instead of substring guessing."""
     match = re.search(
-        r"KernelWorkerStatus\\.([A-Z_]+)|status\\s+[\\"']([A-Z_]+)[\\"']",
+        r"KernelWorkerStatus\.([A-Z_]+)|status\s+['\"]([A-Z_]+)['\"]",
         status_output,
         flags=re.IGNORECASE,
     )
