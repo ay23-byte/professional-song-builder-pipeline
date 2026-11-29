@@ -166,7 +166,7 @@ def clean_lyrics_for_heartmula(lyrics: str) -> str:
 def extract_kernel_id(push_output: str, fallback_kernel_id: str) -> str:
     """Use Kaggle's canonical notebook URL slug after a successful push."""
     matches = re.findall(
-        r"https?://(?:www\\.)?kaggle\\.com/code/([A-Za-z0-9_-]+)/([A-Za-z0-9_-]+)",
+        r"https?://(?:www\.)?kaggle\.com/code/([A-Za-z0-9_-]+)/([A-Za-z0-9_-]+)",
         push_output,
         flags=re.IGNORECASE,
     )
