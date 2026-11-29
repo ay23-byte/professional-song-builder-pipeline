@@ -46,7 +46,7 @@ def test_external_renderer_receives_manifest_and_produces_validated_wav(tmp_path
         tmp_path / "vocal.wav", tmp_path / "manifest.json",
     )
     manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
-    assert report["status"] == "rendered_and_audio_validated"
+    assert report["status"] == "wav_format_validated_non_silent"
     assert report["sample_rate"] == 44100
     assert manifest["task"] == "singing_voice_synthesis"
     assert manifest["brief"]["title"] == "Renderer protocol"
@@ -91,7 +91,7 @@ def test_build_song_runs_renderer_then_mixes_actual_vocal(tmp_path):
     assert (output / "vocal.wav").is_file()
     assert (output / "master.wav").is_file()
     metadata = json.loads((output / "metadata.json").read_text(encoding="utf-8"))
-    assert metadata["singing_render"]["status"] == "rendered_and_audio_validated"
+    assert metadata["singing_render"]["status"] == "wav_format_validated_non_silent"
     assert metadata["production_status"] == "assembled_with_external_singing_renderer"
 
 
