@@ -344,3 +344,73 @@ def test_auto_fallback_does_not_retry_primary_after_daily_quota_exhaustion(monke
     with pytest.raises(RuntimeError, match="All configured AI providers failed"):
         call_with_auto_fallback("gemini", True, operation)
     assert calls == ["gemini", "groq"]
+
+
+
+def test_groq_retries_empty_completion_once_with_repair_prompt(monkeypatch, tmp_path):
+    from song_builder import lyrics_generation
+
+    monkeypatch.setenv("GROQ_API_KEY", "test-api-key")
+    responses = [
+        {"choices": [{"message": {"content": ""}, "finish_reason": "stop"}]},
+        {"choices": [{"message": {"content": json.dumps(_payload(), ensure_ascii=False)}, "finish_reason": "stop"}]},
+    ]
+    captured = []
+
+    class FakeResponse:
+        def __init__(self, body):
+            self.body = body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.body, ensure_ascii=False).encode()
+
+    def fake_urlopen(request, timeout):
+        captured.append(json.loads(request.data.decode()))
+        return FakeResponse(responses.pop(0))
+
+    monkeypatch.setattr(lyrics_generation, "open_url_with_retry", lambda request, timeout, provider, operation: fake_urlopen(request, timeout))
+    result = generate_lyrics(_brief(), tmp_path / "groq-retry.txt", provider="groq")
+
+    assert result["provider"] == "groq"
+    assert result["validation"] == "structure_and_language_validated"
+    assert len(captured) == 2
+    assert captured[1]["max_tokens"] == 6000
+    assert "previous response was empty or incomplete" in captured[1]["messages"][-1]["content"]
+
+
+def test_groq_empty_completion_failure_reports_safe_metadata(monkeypatch, tmp_path):
+    from song_builder import lyrics_generation
+
+    monkeypatch.setenv("GROQ_API_KEY", "test-api-key")
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "choices": [{"message": {"content": ""}, "finish_reason": "length"}],
+                "usage": {"completion_tokens": 4096},
+            }).encode()
+
+    calls = []
+
+    def fake_open(request, timeout, provider, operation):
+        calls.append(request)
+        return FakeResponse()
+
+    monkeypatch.setattr(lyrics_generation, "open_url_with_retry", fake_open)
+    with pytest.raises(RuntimeError, match="empty lyric content.*finish_reason='length'.*completion_tokens=4096"):
+        generate_lyrics(_brief(), tmp_path / "groq-empty.txt", provider="groq")
+
+    assert len(calls) == 2
+    assert "test-api-key" not in str(calls)

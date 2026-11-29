@@ -255,35 +255,121 @@ def _remote_lyrics(brief: SongBrief, provider: str, model: str | None, timeout: 
             "max_tokens": 4096,
         }
         headers = {"Authorization": f"Bearer {key}"}
-    request = urllib.request.Request(
-        url,
-        data=json.dumps(request_body).encode("utf-8"),
-        headers={**headers, "Content-Type": "application/json", "User-Agent": "SongBuilder/0.1"},
-        method="POST",
-    )
-    try:
-        with open_url_with_retry(request, timeout, provider, "lyrics") as response:
-            body = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as error:
-        detail = error.read().decode("utf-8", errors="replace")[:800]
-        raise RuntimeError(f"{provider} API returned HTTP {error.code}: {detail}") from None
-    except urllib.error.URLError as error:
-        raise RuntimeError(f"could not reach {provider} API: {error.reason}") from None
-    except (TimeoutError, json.JSONDecodeError) as error:
-        raise RuntimeError(f"{provider} lyrics request failed: {error}") from error
-    try:
+    last_response_error = None
+    result = None
+    for response_attempt in range(2):
+        attempt_body = dict(request_body)
+        if response_attempt:
+            # A bounded repair attempt helps when a provider returns an empty or
+            # truncated completion. Keep the same brief and schema; only make
+            # the output request more explicit and allow a little more room.
+            if provider == "groq":
+                attempt_body["max_tokens"] = 6000
+                attempt_body["temperature"] = 0.25
+                attempt_body["messages"] = [
+                    *attempt_body["messages"],
+                    {
+                        "role": "user",
+                        "content": (
+                            "Your previous response was empty or incomplete. "
+                            "Return the entire song now as one complete valid JSON object. "
+                            "Do not stop mid-object and do not add commentary."
+                        ),
+                    },
+                ]
+            else:
+                attempt_body["generationConfig"] = {
+                    **attempt_body.get("generationConfig", {}),
+                    "temperature": 0.35,
+                    "maxOutputTokens": 6144,
+                }
+                attempt_body["contents"] = [
+                    *attempt_body["contents"],
+                    {
+                        "role": "user",
+                        "parts": [{
+                            "text": (
+                                "Your previous response was empty or incomplete. "
+                                "Return the entire song now as one complete valid JSON object. "
+                                "Do not stop mid-object and do not add commentary."
+                            )
+                        }],
+                    },
+                ]
+        attempt_request = urllib.request.Request(
+            url,
+            data=json.dumps(attempt_body).encode("utf-8"),
+            headers={**headers, "Content-Type": "application/json", "User-Agent": "SongBuilder/0.1"},
+            method="POST",
+        )
+        try:
+            with open_url_with_retry(attempt_request, timeout, provider, "lyrics") as response:
+                body = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace")[:800]
+            raise RuntimeError(f"{provider} API returned HTTP {error.code}: {detail}") from None
+        except urllib.error.URLError as error:
+            raise RuntimeError(f"could not reach {provider} API: {error.reason}") from None
+        except (TimeoutError, json.JSONDecodeError) as error:
+            raise RuntimeError(f"{provider} lyrics request failed: {error}") from error
+
+        try:
+            if provider == "gemini":
+                content = "\n".join(
+                    part["text"] for part in body["candidates"][0]["content"]["parts"]
+                    if "text" in part
+                )
+            else:
+                content = body["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError):
+            content = None
+
+        # Diagnostics intentionally include only response metadata. Never log
+        # generated lyric text, request prompts, or credentials.
         if provider == "gemini":
-            content = "\n".join(
-                part["text"] for part in body["candidates"][0]["content"]["parts"]
-                if "text" in part
+            candidates = body.get("candidates") or []
+            candidate = candidates[0] if candidates and isinstance(candidates[0], dict) else {}
+            finish_reason = candidate.get("finishReason")
+            usage = body.get("usageMetadata") or {}
+            block_reason = (body.get("promptFeedback") or {}).get("blockReason")
+            diagnostics = (
+                f"candidates={len(candidates)}, finish_reason={finish_reason!r}, "
+                f"block_reason={block_reason!r}, output_tokens={usage.get('candidatesTokenCount')!r}"
             )
         else:
-            content = body["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, TypeError):
-        raise RuntimeError(f"{provider} returned an empty or unexpected response") from None
-    if not isinstance(content, str) or not content.strip():
-        raise RuntimeError(f"{provider} returned empty lyric content")
-    result = validate_generated_lyrics(_extract_json(content), brief)
+            choices = body.get("choices") or []
+            choice = choices[0] if choices and isinstance(choices[0], dict) else {}
+            usage = body.get("usage") or {}
+            message = choice.get("message") or {}
+            diagnostics = (
+                f"choices={len(choices)}, finish_reason={choice.get('finish_reason')!r}, "
+                f"completion_tokens={usage.get('completion_tokens')!r}, "
+                f"content_type={type(message.get('content')).__name__}"
+            )
+
+        if not isinstance(content, str) or not content.strip():
+            last_response_error = RuntimeError(
+                f"{provider} returned empty lyric content ({diagnostics})"
+            )
+            if response_attempt == 0:
+                continue
+            raise last_response_error
+
+        try:
+            result = validate_generated_lyrics(_extract_json(content), brief)
+            break
+        except (RuntimeError, ValueError, TypeError) as error:
+            last_response_error = RuntimeError(
+                f"{provider} returned unusable lyric content: {error} ({diagnostics})"
+            )
+            if response_attempt == 0:
+                continue
+            raise last_response_error from error
+
+    if result is None:
+        raise RuntimeError(
+            f"{provider} could not produce valid lyrics after one repair attempt: {last_response_error}"
+        )
     result.update({
         "model": selected_model,
         "provider": provider,
