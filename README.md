@@ -20,6 +20,25 @@ python -m song_builder.cli doctor
 python -m song_builder.cli build --brief examples/song_brief.json --output output/demo
 ~~~
 
+## Automatic AI music direction
+
+The Music Director uses your Gemini/Groq key and an existing research report to
+automatically choose genre, mood, BPM, key, meter and a cohesive arrangement concept.
+It writes a reusable `song_direction.json` and a `directed_brief.json`; title,
+theme, languages, code-switching, duration and song type remain unchanged.
+
+```powershell
+song-builder research-music --brief examples/hindi_hinglish_vocal_brief.json --output output/new-song/music_research_report.json
+song-builder music-director --brief examples/hindi_hinglish_vocal_brief.json --research-report output/new-song/music_research_report.json --output output/new-song --provider auto
+song-builder research-and-write --brief output/new-song/directed_brief.json --output output/new-song/lyrics.txt --research-output output/new-song/music_research_report.json --provider auto
+```
+
+The director sees aggregate research findings, not raw chart song/artist names. Chart
+metadata does not prove what a song sounds like or what its lyrics say. It selects
+broad original creative parameters and never imitates a named artist or song. It
+does not itself generate vocals or a finished song. See
+[AI Music Director](docs/AI_MUSIC_DIRECTOR.md).
+
 ## Local AI lyric generation
 
 Generate original structured lyrics from a song idea using a locally running Ollama model.
