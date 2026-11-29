@@ -8,6 +8,7 @@ from .openutau import export_ustx
 from .openutau_bundle import prepare_openutau_bundle
 from .openutau_preflight import inspect_openutau_installation
 from .pipeline import build_song
+from .lyrics_generation import generate_lyrics
 from .pronunciation import inspect_pronunciation_coverage
 from .singing_engines import singing_engine_report
 from .soundfont_preflight import inspect_soundfont
@@ -23,6 +24,12 @@ def main():
     sub.add_parser("doctor")
     validate = sub.add_parser("validate")
     validate.add_argument("--brief", required=True)
+    lyrics = sub.add_parser("generate-lyrics", help="generate original lyrics with a local Ollama model")
+    lyrics.add_argument("--brief", required=True)
+    lyrics.add_argument("--output", required=True, help="lyrics text output path")
+    lyrics.add_argument("--model", help="local Ollama model (default: qwen2.5:3b)")
+    lyrics.add_argument("--base-url", help="Ollama base URL (default: http://127.0.0.1:11434)")
+    lyrics.add_argument("--timeout", type=int, default=300)
     preflight = sub.add_parser("vocal-preflight")
     preflight.add_argument("--brief", required=True)
     pronunciation = sub.add_parser("pronunciation-check")
@@ -104,6 +111,13 @@ def main():
             "languages": list(brief.effective_languages),
             "duration_seconds": brief.duration_seconds,
         }, indent=2))
+    elif args.command == "generate-lyrics":
+        try:
+            print(json.dumps(generate_lyrics(
+                load_brief(args.brief), args.output, args.model, args.base_url, args.timeout,
+            ), indent=2, ensure_ascii=False))
+        except (FileNotFoundError, RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
     elif args.command == "vocal-preflight":
         print(json.dumps(inspect_vocal_readiness(load_brief(args.brief)), indent=2))
     elif args.command == "pronunciation-check":
