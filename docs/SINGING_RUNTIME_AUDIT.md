@@ -1,7 +1,9 @@
 # Singing runtime audit
 
-Run **Actions → Audit Singing Runtime → Run workflow** to inspect the actual
-GitHub-hosted runner used by this repository.
+Every successful **Song Builder CI** run now publishes a `singing-runtime-audit`
+artifact. Open the run under **Actions → Song Builder CI → Artifacts** and download
+that JSON report. You can also run **Actions → Audit Singing Runtime → Run workflow**
+for an on-demand inventory.
 
 The read-only audit reports CPU/RAM/disk, OS and Python version, NVIDIA visibility,
 selected audio/runtime commands, optional Python modules, and whether known asset
