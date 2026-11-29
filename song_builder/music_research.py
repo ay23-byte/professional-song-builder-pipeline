@@ -54,7 +54,7 @@ def fetch_chart(country: str = "in", limit: int = 25, timeout: int = 30) -> list
             "artist": str(item["artistName"]),
             "album": str(item.get("albumName", "")),
             "release_date": str(item.get("releaseDate", "")),
-            "genres": [str(g) for g in item.get("genres", []) if isinstance(g, dict) and g.get("name")],
+            "genres": [str(g["name"]) for g in item.get("genres", []) if isinstance(g, dict) and g.get("name")],
             "apple_music_url": str(item.get("url", "")),
             "source": "Apple Music public RSS chart",
         })
@@ -129,7 +129,7 @@ def _request_analysis(provider: str, model: str, prompt: str, timeout: int) -> s
         raise RuntimeError(f"{provider} analysis request failed: {error}") from error
     try:
         if provider == "gemini":
-            return "\\n".join(p["text"] for p in result["candidates"][0]["content"]["parts"] if "text" in p)
+            return "\n".join(p["text"] for p in result["candidates"][0]["content"]["parts"] if "text" in p)
         return result["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError):
         raise RuntimeError(f"{provider} returned an empty or unexpected analysis") from None
@@ -138,7 +138,7 @@ def _request_analysis(provider: str, model: str, prompt: str, timeout: int) -> s
 def _parse_analysis(content: str) -> dict:
     text = content.strip()
     if text.startswith("```"):
-        text = text.split("\\n", 1)[-1].rsplit("```", 1)[0].strip()
+        text = text.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
     try:
         result = json.loads(text)
     except json.JSONDecodeError as error:
@@ -205,6 +205,6 @@ def analyze_music_trends(
     }
     path = Path(output)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     report["output_file"] = str(path)
     return report
