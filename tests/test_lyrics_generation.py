@@ -155,6 +155,8 @@ def test_cloud_provider_generates_validated_lyrics(provider, key_name, response_
         assert captured["body"]["model"] == "openai/gpt-oss-20b"
     else:
         assert "generateContent" in captured["url"]
+        assert "/models/gemini-3.8-flash:" in captured["url"]
+        assert result["model"] == "gemini-3.8-flash"
 
 
 def test_auto_provider_prefers_gemini_when_both_keys_exist(monkeypatch, tmp_path):
@@ -266,3 +268,9 @@ def test_generate_lyrics_rejects_bad_research_before_provider_call(monkeypatch, 
             _brief(), tmp_path / "lyrics.txt", provider="gemini",
             research_report=report,
         )
+
+
+def test_default_gemini_lyrics_model_is_current_supported_model():
+    from song_builder.lyrics_generation import REMOTE_DEFAULT_MODELS
+
+    assert REMOTE_DEFAULT_MODELS["gemini"] == "gemini-3.8-flash"

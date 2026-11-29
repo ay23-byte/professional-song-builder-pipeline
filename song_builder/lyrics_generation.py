@@ -202,7 +202,7 @@ def _research_provenance(context: dict) -> dict:
 
 
 REMOTE_DEFAULT_MODELS = {
-    "gemini": "gemini-2.5-flash",
+    "gemini": "gemini-3.8-flash",
     "groq": "openai/gpt-oss-20b",
 }
 
