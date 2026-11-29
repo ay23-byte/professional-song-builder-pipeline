@@ -1,4 +1,4 @@
-"""Deterministic full-song arrangement and standards-compliant MIDI export."""
+"""Deterministic meter-aware song arrangement and standards-compliant MIDI export."""
 import json
 import math
 import struct
@@ -16,6 +16,12 @@ PROGRESSIONS = {
     "epic": [0, 5, 3, 4], "hopeful": [0, 4, 5, 3],
     "nostalgic": [0, 5, 3, 4], "aggressive": [0, 5, 2, 6],
 }
+
+
+def meter_quarter_beats(time_signature):
+    """Return quarter-note beats per bar for a supported meter."""
+    numerator, denominator = (int(value) for value in time_signature.split("/"))
+    return numerator * 4.0 / denominator
 
 
 def _section_for_bar(bar, bars):
@@ -36,10 +42,12 @@ def _section_for_bar(bar, bars):
 
 
 def make_arrangement(brief: SongBrief):
-    """Build a deterministic arrangement with named sections and instrument parts."""
+    """Build a deterministic arrangement with meter-consistent event positions."""
     scale = MINOR if brief.mood in {"emotional", "dark", "nostalgic", "aggressive"} else MAJOR
     root = NOTES.index(brief.key)
-    bars = max(4, math.ceil(brief.duration_seconds * brief.bpm / 240))
+    beats_per_bar = meter_quarter_beats(brief.time_signature)
+    bars = max(4, math.ceil(brief.duration_seconds * brief.bpm / (60 * beats_per_bar)))
+    duration = bars * beats_per_bar * 60 / brief.bpm
     chords, melody, bass, pad, drums, sections = [], [], [], [], [], []
     progression = PROGRESSIONS[brief.mood]
     for bar in range(bars):
@@ -48,41 +56,59 @@ def make_arrangement(brief: SongBrief):
         degree = progression[bar % len(progression)]
         triad = [scale[(degree + i) % 7] for i in (0, 2, 4)]
         chord_notes = [48 + root + note for note in triad]
-        chords.append({"bar": bar, "notes": chord_notes})
-        beat_start = bar * 4
+        chords.append({"bar": bar, "beat": bar * beats_per_bar, "notes": chord_notes})
+        beat_start = bar * beats_per_bar
 
-        # Lead motif: sparse in verses, fuller in choruses, with a clear phrase contour.
-        for beat in range(4):
-            if section in {"intro", "outro"} and beat in {1, 3}:
+        # Quarter-note lead motif; choruses lift an octave and add stronger velocity.
+        for beat_index in range(math.ceil(beats_per_bar)):
+            beat = beat_index
+            if beat >= beats_per_bar:
                 continue
-            if section == "bridge" and beat == 3:
+            if section in {"intro", "outro"} and beat_index % 2 == 1:
                 continue
-            scale_index = (degree + beat * 2 + (bar % 2)) % 7
+            if section == "bridge" and beat_index == math.floor(beats_per_bar) - 1:
+                continue
+            scale_index = (degree + beat_index * 2 + (bar % 2)) % 7
             octave = 12 if section in {"chorus", "final_chorus"} else 0
             melody.append({
                 "beat": beat_start + beat, "note": 72 + root + scale[scale_index] + octave,
-                "duration_beats": 0.82, "velocity": 72 if section == "verse" else 88,
+                "duration_beats": min(0.82, beats_per_bar - beat),
+                "velocity": 72 if section == "verse" else 88,
             })
 
-        # Bass roots and fifths establish pulse and harmonic movement.
-        bass.append({"beat": beat_start, "note": 36 + root + scale[degree], "duration_beats": 1.8, "velocity": 86})
-        bass.append({"beat": beat_start + 2, "note": 36 + root + scale[(degree + 4) % 7], "duration_beats": 1.5, "velocity": 72})
+        midpoint = beats_per_bar / 2
+        bass.append({
+            "beat": beat_start, "note": 36 + root + scale[degree],
+            "duration_beats": max(0.5, midpoint - 0.1), "velocity": 86,
+        })
+        bass.append({
+            "beat": beat_start + midpoint, "note": 36 + root + scale[(degree + 4) % 7],
+            "duration_beats": max(0.5, beats_per_bar - midpoint - 0.1), "velocity": 72,
+        })
 
-        # Sustained chord bed; choruses are voiced slightly higher.
         pad_notes = [note + (12 if section in {"chorus", "final_chorus"} else 0) for note in chord_notes]
         for note in pad_notes:
-            pad.append({"beat": beat_start, "note": note, "duration_beats": 3.8, "velocity": 48})
+            pad.append({
+                "beat": beat_start, "note": note,
+                "duration_beats": max(0.5, beats_per_bar - 0.12), "velocity": 48,
+            })
 
-        # Simple kick/snare/hat groove; the bridge drops the kick on alternate bars.
         if not (section == "bridge" and bar % 2 == 0):
             drums.append({"beat": beat_start, "kind": "kick", "velocity": 100})
-        drums.append({"beat": beat_start + 2, "kind": "snare", "velocity": 82})
-        for beat in range(4):
-            drums.append({"beat": beat_start + beat, "kind": "hat", "velocity": 38})
+        snare_beat = beat_start + (beats_per_bar / 2)
+        drums.append({"beat": snare_beat, "kind": "snare", "velocity": 82})
+        # Eighth-note hi-hats work in simple and compound meters.
+        eighth_count = round(beats_per_bar * 2)
+        for subdivision in range(eighth_count):
+            drums.append({
+                "beat": beat_start + subdivision * 0.5,
+                "kind": "hat", "velocity": 38 if subdivision % 2 == 0 else 27,
+            })
     return {
         "title": brief.title, "bpm": brief.bpm, "bars": bars,
-        "duration_seconds": bars * 240 / brief.bpm,
-        "sections": sections, "chords": chords,
+        "time_signature": brief.time_signature,
+        "quarter_beats_per_bar": beats_per_bar,
+        "duration_seconds": duration, "sections": sections, "chords": chords,
         "tracks": {"lead": melody, "bass": bass, "pad": pad, "drums": drums},
         "melody": melody,
     }
@@ -98,13 +124,18 @@ def _vlq(value):
 
 
 def write_midi(data, path):
-    """Write a type-1 multi-track MIDI file for DAW editing."""
+    """Write a type-1 multi-track MIDI with tempo and time-signature metadata."""
     ppq = 480
     tempo = round(60000000 / data["bpm"])
+    numerator, denominator = (int(value) for value in data["time_signature"].split("/"))
+    denominator_power = int(math.log2(denominator))
+    if 2**denominator_power != denominator:
+        raise ValueError("MIDI time-signature denominator must be a power of two")
 
-    def make_track(events, include_tempo=False):
-        if include_tempo:
+    def make_track(events, include_meta=False):
+        if include_meta:
             events.append((0, b"\xff\x51\x03" + tempo.to_bytes(3, "big")))
+            events.append((0, bytes([0xFF, 0x58, 0x04, numerator, denominator_power, 24, 8])))
         events.sort(key=lambda item: (item[0], item[1][0] == 0x90 if item[1] else False))
         track = bytearray()
         previous = 0
@@ -115,7 +146,7 @@ def write_midi(data, path):
         track.extend(b"\x00\xff\x2f\x00")
         return b"MTrk" + struct.pack(">I", len(track)) + track
 
-    tracks = [make_track([], include_tempo=True)]
+    tracks = [make_track([], include_meta=True)]
     instruments = [("lead", 80), ("bass", 38), ("pad", 89)]
     for name, program in instruments:
         events = [(0, bytes([0xC0, program]))]

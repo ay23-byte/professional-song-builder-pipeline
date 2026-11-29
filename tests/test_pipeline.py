@@ -176,3 +176,49 @@ def test_vocal_sample_rate_mismatch_is_actionable(tmp_path):
     _write_test_vocal(vocal, sample_rate=48000)
     with pytest.raises(ValueError, match="sample-rate mismatch"):
         assemble_vocal_mix(instrumental, vocal, tmp_path / "master.wav")
+
+
+@pytest.mark.parametrize(
+    ("meter", "quarter_beats"),
+    [("2/4", 2.0), ("3/4", 3.0), ("4/4", 4.0), ("6/8", 3.0), ("12/8", 6.0)],
+)
+def test_arrangement_duration_and_bar_positions_follow_meter(meter, quarter_beats):
+    brief = SongBrief(title=f"Meter {meter}", duration_seconds=120, time_signature=meter)
+    arrangement = make_arrangement(brief)
+    assert arrangement["time_signature"] == meter
+    assert arrangement["quarter_beats_per_bar"] == quarter_beats
+    assert arrangement["duration_seconds"] >= 120
+    assert arrangement["duration_seconds"] - 60 * arrangement["bars"] * quarter_beats / brief.bpm < 1e-9
+    assert arrangement["chords"][1]["beat"] == quarter_beats
+
+
+@pytest.mark.parametrize(("meter", "meta_bytes"), [
+    ("2/4", bytes([0xFF, 0x58, 0x04, 2, 2, 24, 8])),
+    ("3/4", bytes([0xFF, 0x58, 0x04, 3, 2, 24, 8])),
+    ("4/4", bytes([0xFF, 0x58, 0x04, 4, 2, 24, 8])),
+    ("6/8", bytes([0xFF, 0x58, 0x04, 6, 3, 24, 8])),
+    ("12/8", bytes([0xFF, 0x58, 0x04, 12, 3, 24, 8])),
+])
+def test_midi_contains_matching_time_signature(meter, meta_bytes, tmp_path):
+    path = tmp_path / "meter.mid"
+    arrangement = make_arrangement(SongBrief(title="Meter MIDI", time_signature=meter))
+    write_midi(arrangement, path)
+    assert meta_bytes in path.read_bytes()
+
+
+@pytest.mark.parametrize(("meter", "numerator", "denominator"), [
+    ("2/4", 2, 4), ("3/4", 3, 4), ("4/4", 4, 4),
+    ("6/8", 6, 8), ("12/8", 12, 8),
+])
+def test_openutau_exports_matching_meter_and_duration(meter, numerator, denominator, tmp_path):
+    brief = SongBrief(
+        title="Meter vocal", song_type="vocal", lyrics="Hello world",
+        duration_seconds=60, time_signature=meter,
+    )
+    project = make_ustx_project(brief, "Singer.Test", "English ARPAsing")
+    signature = project["time_signatures"][0]
+    assert signature["beat_per_bar"] == numerator
+    assert signature["beat_unit"] == denominator
+    arrangement = make_arrangement(brief)
+    expected_ticks = round(arrangement["bars"] * arrangement["quarter_beats_per_bar"] * 480)
+    assert project["voice_parts"][0]["duration"] == expected_ticks

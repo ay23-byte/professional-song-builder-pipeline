@@ -8,7 +8,7 @@ from pathlib import Path
 from ruamel.yaml import YAML
 
 from .brief import SongBrief
-from .composition import make_arrangement
+from .composition import make_arrangement, meter_quarter_beats
 
 TICKS_PER_BEAT = 480
 USTX_VERSION = "0.9"
@@ -60,10 +60,10 @@ def make_ustx_project(brief: SongBrief, singer_id: str, phonemizer: str):
             "phoneme_overrides": [],
         })
 
-    if brief.time_signature != "4/4":
-        raise ValueError("OpenUtau score export currently supports 4/4 only; other meter support needs arrangement timing updates.")
     beats_per_bar, beat_unit = (int(value) for value in brief.time_signature.split("/"))
-    duration_ticks = arrangement["bars"] * beats_per_bar * TICKS_PER_BEAT
+    duration_ticks = round(
+        arrangement["bars"] * meter_quarter_beats(brief.time_signature) * TICKS_PER_BEAT
+    )
     return {
         "name": brief.title,
         "ustx_version": USTX_VERSION,
