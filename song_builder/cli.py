@@ -30,6 +30,7 @@ def main():
     lyrics.add_argument("--model", help="local Ollama model (default: qwen2.5:3b)")
     lyrics.add_argument("--base-url", help="Ollama base URL (default: http://127.0.0.1:11434)")
     lyrics.add_argument("--timeout", type=int, default=300)
+    lyrics.add_argument("--provider", choices=["auto", "local", "gemini", "groq"], default="auto")
     preflight = sub.add_parser("vocal-preflight")
     preflight.add_argument("--brief", required=True)
     pronunciation = sub.add_parser("pronunciation-check")
@@ -114,7 +115,7 @@ def main():
     elif args.command == "generate-lyrics":
         try:
             print(json.dumps(generate_lyrics(
-                load_brief(args.brief), args.output, args.model, args.base_url, args.timeout,
+                load_brief(args.brief), args.output, args.model, args.base_url, args.timeout, args.provider,
             ), indent=2, ensure_ascii=False))
         except (FileNotFoundError, RuntimeError, ValueError) as exc:
             parser.error(str(exc))
