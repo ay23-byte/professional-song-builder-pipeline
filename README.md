@@ -247,3 +247,20 @@ song-builder openutau-preflight
 ~~~
 
 Use --app-path and --singers-dir for portable/custom installations. This inventory is not a render test and intentionally never reports ready-to-render. Follow [the CPU-first local setup and render gate](docs/OPENUTAU_DIFFSINGER_LOCAL_SETUP.md) to create a short USTX, render it in OpenUtau, and audition the actual WAV. CPU rendering is the documented default; Intel Iris Xe acceleration is not assumed.
+
+
+## AI lyric generation (Gemini / Groq)
+
+Generate original lyric drafts from a song brief without installing a local language model:
+
+~~~bash
+song-builder generate-lyrics --brief examples/vocal_brief.json --output output/lyrics.txt
+song-builder generate-lyrics --brief examples/vocal_brief.json --output output/lyrics.txt --provider gemini
+song-builder generate-lyrics --brief examples/vocal_brief.json --output output/lyrics.txt --provider groq
+~~~
+
+Set `GEMINI_API_KEY` and/or `GROQ_API_KEY` in your environment. Auto mode prefers Gemini when its
+key is present, otherwise Groq. It does not silently fail over after a quota or authentication
+error. Free-tier quotas and model availability are controlled by the providers. This command
+writes lyrics only; it does not compose music or generate actual singing. See
+[AI lyric generation](docs/AI_LYRIC_GENERATION.md).
