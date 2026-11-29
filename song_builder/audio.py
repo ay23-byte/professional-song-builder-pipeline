@@ -8,7 +8,7 @@ import os
 import shutil
 import subprocess
 import wave
-from pathlib import Path
+import pathlib
 
 import numpy as np
 
@@ -78,10 +78,10 @@ def _render_with_soundfont(midi_path, target, sample_rate):
     executable = shutil.which("fluidsynth")
     if not executable:
         raise RuntimeError("SONG_BUILDER_SOUNDFONT is set but FluidSynth is not installed.")
-    soundfont_path = Path(soundfont).expanduser()
+    soundfont_path = pathlib.Path(soundfont).expanduser()
     if not soundfont_path.is_file():
         raise FileNotFoundError(f"Configured SoundFont does not exist: {soundfont_path}")
-    if midi_path is None or not Path(midi_path).is_file():
+    if midi_path is None or not pathlib.Path(midi_path).is_file():
         raise FileNotFoundError("A MIDI arrangement is required for SoundFont rendering.")
     subprocess.run(
         [
@@ -112,7 +112,7 @@ def _render_with_soundfont(midi_path, target, sample_rate):
 
 def render_instrumental_wav(arrangement, path, sample_rate=44100, midi_path=None):
     """Render stereo 16-bit PCM; prefer configured FluidSynth/SoundFont, else CPU synth."""
-    target = Path(path)
+    target = pathlib.Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     soundfont_report = _render_with_soundfont(midi_path, target, sample_rate)
     if soundfont_report is not None:
@@ -169,7 +169,7 @@ def render_demo_wav(arrangement, path, sample_rate=22050):
         _add_tone(samples, item["beat"] * beat_seconds, beat_seconds,
                   item["note"], 55, "lead", sample_rate)
     pcm = np.clip(samples * 32767, -32768, 32767).astype("<i2")
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    pathlib.Path(path).parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(path), "wb") as out:
         out.setnchannels(1)
         out.setsampwidth(2)
