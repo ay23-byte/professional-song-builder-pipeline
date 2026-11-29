@@ -11,6 +11,8 @@ import wave
 from dataclasses import asdict
 from pathlib import Path
 
+from .lyrics import parse_lyric_entries
+
 REQUIRED_PLACEHOLDERS = {"manifest", "output"}
 
 
@@ -106,6 +108,13 @@ def render_with_external_backend(command, brief, arrangement_path, midi_path, ly
         "task": "singing_voice_synthesis",
         "brief": asdict(brief),
         "languages": list(brief.effective_languages),
+        "lyrics_analysis": parse_lyric_entries(
+            brief.lyrics, brief.lyric_alignment, brief.effective_languages
+        ),
+        "language_handling_note": (
+            "Inline {hi}, {en}, and {hi-Latn} markers are parsed into per-entry metadata. "
+            "The renderer must implement the required Hindi/Hinglish phonemization; this adapter does not translate or invent phonemes."
+        ),
         "arrangement_json": placeholders["arrangement"],
         "midi_file": placeholders["midi"],
         "lyrics_file": placeholders["lyrics"],

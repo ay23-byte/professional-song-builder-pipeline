@@ -78,6 +78,29 @@ current documented inference flow needs prepared reference audio and aligned met
 and does not yet map directly from this project's lyrics-plus-MIDI brief. Hindi/Hinglish
 support and CPU feasibility are not assumed.
 
+## Singing engine compatibility check
+
+Before choosing a vocal model, inspect the published capability and hardware-fit report:
+
+~~~bash
+song-builder singing-engines
+song-builder singing-engines --brief examples/vocal_brief.json
+~~~
+
+The report distinguishes model claims from actual installed/rendered/auditioned status. Current candidates do not provide a verified automatic Hindi/Hinglish singing path on Intel Iris Xe. OpenUtau + DiffSinger is the most plausible local CPU route to test with a compatible voicebank, but rendering remains a desktop step until a real headless renderer passes audio tests. See [the singing engine evaluation](docs/SINGING_ENGINE_EVALUATION.md).
+
+## Hindi and Hinglish lyrics
+
+Hindi Devanagari lyrics and mixed Hindi/English/Hinglish lyric metadata are supported in vocal briefs. Use `hi`, `en`, and `hi-Latn` language tags. For Latin-script Hindi, mark the language explicitly because Hinglish words cannot reliably be distinguished from English by spelling alone:
+
+~~~text
+{hi}दिल से मेरा {en}I will rise {hi-Latn}mera sapna
+~~~
+
+The markers are removed from the sung text and passed as per-entry language metadata to external renderers. Run `song-builder vocal-preflight --brief examples/hindi_hinglish_vocal_brief.json` to inspect the language counts. See [Hindi/Hinglish vocal support](docs/HINDI_HINGLISH_SUPPORT.md) and [the mixed-language example](examples/hindi_hinglish_vocal_brief.json).
+
+This provides language-aware lyric segmentation, not a Hindi phoneme model or a bundled singing voice. Actual pronunciation depends on the installed renderer and voicebank; the project does not claim automatic Hindi/Hinglish singing until an actual rendered vocal has passed listening tests.
+
 ## Genre-aware arrangement foundation
 
 The deterministic arrangement engine now selects a distinct bass/drum groove profile for pop, rock,
