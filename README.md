@@ -264,3 +264,12 @@ song-builder openutau-preflight
 ~~~
 
 Use --app-path and --singers-dir for portable/custom installations. This inventory is not a render test and intentionally never reports ready-to-render. Follow [the CPU-first local setup and render gate](docs/OPENUTAU_DIFFSINGER_LOCAL_SETUP.md) to create a short USTX, render it in OpenUtau, and audition the actual WAV. CPU rendering is the documented default; Intel Iris Xe acceleration is not assumed.
+
+
+### Cloud lyric providers
+
+You can use Gemini or Groq instead of installing Ollama. Set `GEMINI_API_KEY` or
+`GROQ_API_KEY`, then select `--provider gemini` or `--provider groq`. The default
+`--provider auto` prefers Gemini, then Groq, then local Ollama. It never silently
+fails over after a provider error. Free-tier quotas and eligible models are provider
+controlled. See [AI lyric generation](docs/AI_LYRIC_GENERATION.md).
