@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "languages": {
+    "hi": {
+      "दिल": ["REPLACE_WITH_VOICEBANK_ALIAS"],
+      "से": ["REPLACE_WITH_VOICEBANK_ALIAS"],
+      "नई": ["REPLACE_WITH_VOICEBANK_ALIAS"],
+      "सुबह": ["REPLACE_WITH_VOICEBANK_ALIAS"]
+    },
+    "hi-Latn": {
+      "mera": ["REPLACE_WITH_VOICEBANK_ALIAS"],
+      "dil": ["REPLACE_WITH_VOICEBANK_ALIAS"],
+      "sapna": ["REPLACE_WITH_VOICEBANK_ALIAS"]
+    },
+    "en": {
+      "will": ["W", "IH", "L"],
+      "rise": ["R", "AY", "Z"]
+    }
+  }
+}
