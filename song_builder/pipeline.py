@@ -8,31 +8,47 @@ from .audio import render_instrumental_wav
 from .composition import make_arrangement, save_arrangement, write_midi
 from .mastering import master_wav
 from .mixing import assemble_vocal_mix, preserve_vocal_stem
+from .singing_backend import render_with_external_backend
 
 
-def build_song(brief, output, vocal_wav=None):
+def build_song(brief, output, vocal_wav=None, singing_renderer=None,
+               renderer_timeout=3600):
     brief.validate()
-    if brief.song_type in {"vocal", "both"} and not vocal_wav:
+    if vocal_wav and singing_renderer:
+        raise ValueError("choose either --vocal-wav or --singing-renderer, not both")
+    if brief.song_type in {"vocal", "both"} and not vocal_wav and not singing_renderer:
         raise ValueError(
             "A real rendered vocal WAV is required for song_type='vocal' or 'both'. "
-            "Render the exported OpenUtau project, then pass --vocal-wav. "
+            "Pass --vocal-wav or configure --singing-renderer. "
             "No speech TTS or synthetic placeholder will be substituted."
         )
-    if vocal_wav and brief.song_type == "instrumental":
-        raise ValueError("vocal_wav cannot be supplied for song_type='instrumental'")
+    if (vocal_wav or singing_renderer) and brief.song_type == "instrumental":
+        raise ValueError("vocal input or singing renderer cannot be supplied for song_type='instrumental'")
 
     out = Path(output)
     out.mkdir(parents=True, exist_ok=True)
     arrangement = make_arrangement(brief)
-    save_arrangement(arrangement, out / "arrangement.json")
-    write_midi(arrangement, out / "arrangement.mid")
+    arrangement_path = out / "arrangement.json"
+    midi_path = out / "arrangement.mid"
+    lyrics_path = out / "lyrics.txt"
+    save_arrangement(arrangement, arrangement_path)
+    write_midi(arrangement, midi_path)
     audio_report = render_instrumental_wav(
-        arrangement, out / "instrumental.wav", midi_path=out / "arrangement.mid"
+        arrangement, out / "instrumental.wav", midi_path=midi_path
     )
-    (out / "lyrics.txt").write_text(
+    lyrics_path.write_text(
         brief.lyrics if brief.lyrics else "[Instrumental]\nNo lyrics supplied.\n",
         encoding="utf-8",
     )
+
+    vocal_report = None
+    if singing_renderer:
+        vocal_report = render_with_external_backend(
+            singing_renderer, brief, arrangement_path, midi_path, lyrics_path,
+            out / "renderer-vocal.wav", out / "singing-render-manifest.json",
+            timeout_seconds=renderer_timeout,
+        )
+        vocal_wav = out / "renderer-vocal.wav"
 
     production_status = "synthesized_instrumental_preview"
     master_report = None
@@ -50,7 +66,10 @@ def build_song(brief, output, vocal_wav=None):
             "mastering": master_wav(premaster_path, out / "master.wav"),
         }
         premaster_path.unlink(missing_ok=True)
-        production_status = "assembled_with_user_rendered_vocal"
+        production_status = (
+            "assembled_with_external_singing_renderer"
+            if singing_renderer else "assembled_with_user_rendered_vocal"
+        )
     elif brief.song_type == "instrumental":
         master_report = {"mastering": master_wav(out / "instrumental.wav", out / "master.wav")}
 
@@ -68,12 +87,14 @@ def build_song(brief, output, vocal_wav=None):
         "duration_rendered_seconds": audio_report["duration_seconds"],
         "sections": arrangement["sections"],
         "audio_render": audio_report,
+        "singing_render": vocal_report,
         "vocal_mix": master_report.get("mix") if master_report and "mix" in master_report else None,
         "mastering": master_report.get("mastering") if master_report else None,
         "production_status": production_status,
         "limitations": [
             "The instrumental renderer is a synthesized preview unless a licensed SoundFont is configured.",
-            "A supplied vocal WAV is preserved unchanged as a separate stem.",
+            "An external singing renderer is user-installed and must independently support the requested language and score format.",
+            "A rendered vocal WAV is preserved unchanged as a separate stem.",
             "Two-pass FFmpeg loudnorm is applied when FFmpeg is installed; otherwise the premaster is copied unchanged.",
             "Loudness normalization does not replace creative EQ, de-essing, vocal compression, tuning, timing, or listening review.",
         ],

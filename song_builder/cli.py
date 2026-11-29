@@ -20,7 +20,15 @@ def main():
     build = sub.add_parser("build")
     build.add_argument("--brief", required=True)
     build.add_argument("--output", required=True)
-    build.add_argument("--vocal-wav", help="real rendered 16-bit PCM vocal WAV (required for vocal/both)")
+    build.add_argument("--vocal-wav", help="real rendered 16-bit PCM vocal WAV")
+    build.add_argument(
+        "--singing-renderer",
+        help="external renderer command template; must contain {manifest} and {output}",
+    )
+    build.add_argument(
+        "--renderer-timeout", type=int, default=3600,
+        help="external renderer timeout in seconds (default: 3600)",
+    )
     export = sub.add_parser("export-openutau")
     export.add_argument("--brief", required=True)
     export.add_argument("--output", required=True)
@@ -33,7 +41,8 @@ def main():
             "ffmpeg": shutil.which("ffmpeg") or "optional/not found",
             "loudness_mastering": "two-pass EBU R128 available" if shutil.which("ffmpeg") else "bypassed (FFmpeg not found)",
             "openutau_project_export": "available (OpenUtau app and licensed voicebank are separate installs)",
-            "automatic_singing_wav_synthesis": "not implemented; real external vocal WAV required",
+            "external_singing_renderer_adapter": "available (requires a separately installed compatible renderer)",
+            "bundled_ai_singing_model": "none; no model is downloaded or falsely reported as ready",
         }, indent=2))
     elif args.command == "validate":
         brief = load_brief(args.brief)
@@ -49,7 +58,12 @@ def main():
             load_brief(args.brief), args.output, args.singer_id, args.phonemizer,
         ), indent=2))
     else:
-        print(json.dumps(build_song(load_brief(args.brief), args.output, args.vocal_wav), indent=2))
+        if args.renderer_timeout < 1:
+            parser.error("--renderer-timeout must be positive")
+        print(json.dumps(build_song(
+            load_brief(args.brief), args.output, args.vocal_wav,
+            args.singing_renderer, args.renderer_timeout,
+        ), indent=2))
 
 
 if __name__ == "__main__":
