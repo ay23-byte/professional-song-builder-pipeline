@@ -5,6 +5,7 @@ import shutil
 
 from .brief import load_brief
 from .openutau import export_ustx
+from .openutau_bundle import prepare_openutau_bundle
 from .pipeline import build_song
 from .pronunciation import inspect_pronunciation_coverage
 from .singing_engines import singing_engine_report
@@ -40,6 +41,14 @@ def main():
         "--renderer-timeout", type=int, default=3600,
         help="external renderer timeout in seconds (default: 3600)",
     )
+    bundle = sub.add_parser("prepare-openutau")
+    bundle.add_argument("--brief", required=True)
+    bundle.add_argument("--output", required=True, help="directory for the render handoff bundle")
+    bundle.add_argument("--singer-id", help="default singer ID for a single-language vocal")
+    bundle.add_argument("--phonemizer", help="default phonemizer for a single-language vocal")
+    bundle.add_argument("--language-singer", action="append", default=[], metavar="LANG=ID")
+    bundle.add_argument("--language-phonemizer", action="append", default=[], metavar="LANG=NAME")
+    bundle.add_argument("--lexicon", help="optional user-authored pronunciation lexicon JSON")
     export = sub.add_parser("export-openutau")
     export.add_argument("--brief", required=True)
     export.add_argument("--output", required=True)
@@ -87,6 +96,13 @@ def main():
         if args.expected_duration is not None and args.expected_duration <= 0:
             parser.error("--expected-duration must be positive")
         print(json.dumps(inspect_vocal_audio(args.wav, args.expected_duration), indent=2))
+    elif args.command == "prepare-openutau":
+        print(json.dumps(prepare_openutau_bundle(
+            load_brief(args.brief), args.output, args.singer_id, args.phonemizer,
+            parse_language_map(args.language_singer, "--language-singer"),
+            parse_language_map(args.language_phonemizer, "--language-phonemizer"),
+            args.lexicon,
+        ), indent=2, ensure_ascii=False))
     elif args.command == "export-openutau":
         print(json.dumps(export_ustx(
             load_brief(args.brief), args.output, args.singer_id, args.phonemizer,

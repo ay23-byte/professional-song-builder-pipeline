@@ -186,3 +186,14 @@ song-builder vocal-audio-check --wav output/rendered-vocal.wav --expected-durati
 ~~~
 
 The report checks PCM16 WAV structure, peak/RMS, possible clipping, DC offset, leading/trailing silence, mostly-silent windows, and duration mismatch. Song builds also include these diagnostics in `metadata.json`. Warnings are review prompts, not proof of bad singing; a signal report cannot determine whether audio is sung, intelligible, in tune, or musically good. Listen to the complete vocal before release.
+
+
+## Prepare a complete OpenUtau render handoff
+
+Create a folder containing the vocal score, reference MIDI, arrangement data, source lyrics, language-to-singer/phonemizer manifest, and a practical render checklist:
+
+~~~bash
+song-builder prepare-openutau --brief examples/hindi_hinglish_vocal_brief.json --output output/openutau-session --language-singer hi=YOUR_HINDI_SINGER_ID --language-phonemizer hi=YOUR_HINDI_PHONEMIZER --language-singer en=YOUR_ENGLISH_SINGER_ID --language-phonemizer en=YOUR_ENGLISH_PHONEMIZER --language-singer hi-Latn=YOUR_HINGLISH_SINGER_ID --language-phonemizer hi-Latn=YOUR_HINGLISH_PHONEMIZER
+~~~
+
+This prepares assets only; it does not install voicebanks or render vocals. See [OpenUtau render bundle guide](docs/OPENUTAU_RENDER_BUNDLE.md).
