@@ -17,6 +17,7 @@ def main():
     build = sub.add_parser("build")
     build.add_argument("--brief", required=True)
     build.add_argument("--output", required=True)
+    build.add_argument("--vocal-wav", help="real rendered 16-bit PCM vocal WAV (required for vocal/both)")
     export = sub.add_parser("export-openutau")
     export.add_argument("--brief", required=True)
     export.add_argument("--output", required=True)
@@ -41,7 +42,7 @@ def main():
             load_brief(args.brief), args.output, args.singer_id, args.phonemizer,
         ), indent=2))
     else:
-        print(json.dumps(build_song(load_brief(args.brief), args.output), indent=2))
+        print(json.dumps(build_song(load_brief(args.brief), args.output, args.vocal_wav), indent=2))
 
 
 if __name__ == "__main__":
