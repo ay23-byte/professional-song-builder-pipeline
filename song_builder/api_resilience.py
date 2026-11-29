@@ -55,27 +55,45 @@ def open_url_with_retry(
 
 
 
-def call_with_auto_fallback(primary: str, auto_requested: bool, operation):
-    """Try the preferred provider, its configured peer, then retry the preferred one.
+def is_exhausted_quota_error(error: BaseException) -> bool:
+    """Identify daily/monthly quota exhaustion that cannot recover in this run."""
+    message = str(error).lower()
+    return any(token in message for token in (
+        "resource_exhausted", "quota exceeded", "per day", "daily limit",
+        "resets in", "requests per day", "generate_content_free_tier_requests",
+    ))
 
-    The final retry matters when the secondary provider is blocked at the network edge
-    (for example Groq HTTP 403/Cloudflare 1010) while the primary had a transient outage.
-    Explicit provider selections never switch providers.
+
+def call_with_auto_fallback(primary: str, auto_requested: bool, operation):
+    """Fail over once; do not repeat a provider whose daily quota is exhausted.
+
+    A final primary retry is useful for transient outages, but wastes time and
+    quota after a hard daily/monthly limit. Explicit provider choices never switch.
     """
     if not auto_requested:
         return primary, operation(primary)
 
     alternate = "groq" if primary == "gemini" else "gemini"
     candidates = [primary]
-    if os.getenv("GROQ_API_KEY" if alternate == "groq" else "GEMINI_API_KEY"):
-        candidates.extend([alternate, primary])
+    alternate_key = "GROQ_API_KEY" if alternate == "groq" else "GEMINI_API_KEY"
+    if os.getenv(alternate_key):
+        candidates.append(alternate)
 
     failures = []
+    primary_quota_exhausted = False
     for candidate in candidates:
         try:
             return candidate, operation(candidate)
         except RuntimeError as error:
             failures.append(f"{candidate}: {error}")
+            if candidate == primary and is_exhausted_quota_error(error):
+                primary_quota_exhausted = True
+
+    if not primary_quota_exhausted:
+        try:
+            return primary, operation(primary)
+        except RuntimeError as error:
+            failures.append(f"{primary} final retry: {error}")
 
     raise RuntimeError(
         "All configured AI providers failed in auto mode. " + " | ".join(failures)
