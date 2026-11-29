@@ -53,3 +53,23 @@ to assemble the real vocal with the instrumental.
 - Hindi and Hinglish phonemization remain dependent on compatible voicebanks and phonemizers.
 - The MIDI is a reference asset; it is not itself a sung vocal.
 - A WAV passing signal checks is not proof of intelligible singing. Listen to the full render.
+
+
+## Combine separate language WAV exports
+
+If OpenUtau exports each language track as a separate WAV, combine those files using the manifest.
+Supply one WAV for every language listed in `render-manifest.json`:
+
+```bash
+song-builder mix-openutau-tracks \
+  --manifest output/openutau-session/render-manifest.json \
+  --track-wav hi=output/openutau-session/Export/Hindi.wav \
+  --track-wav en=output/openutau-session/Export/English.wav \
+  --track-wav hi-Latn=output/openutau-session/Export/Hinglish.wav \
+  --output output/openutau-session/vocals-combined.wav
+```
+
+The mixer aligns files at time zero, pads shorter tracks, requires a common sample rate, and
+applies only peak-safety gain to the sum. It does not infer track offsets, correct timing, or
+verify singing/pronunciation. Inspect and audition the combined vocal, then pass it to
+`song-builder build --vocal-wav`.
