@@ -4,10 +4,10 @@ import json
 import shutil
 
 from .brief import load_brief
+from .lyrics_generation import generate_lyrics
 from .openutau import export_ustx
 from .openutau_bundle import prepare_openutau_bundle
 from .openutau_preflight import inspect_openutau_installation
-from .lyrics_generation import generate_lyrics
 from .pipeline import build_song
 from .pronunciation import inspect_pronunciation_coverage
 from .singing_engines import singing_engine_report
