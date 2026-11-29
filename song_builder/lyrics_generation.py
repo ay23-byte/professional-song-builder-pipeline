@@ -147,6 +147,16 @@ def generate_lyrics(
         raise ValueError("AI lyric generation requires a vocal or both song brief")
     if timeout < 1:
         raise ValueError("timeout must be a positive number of seconds")
+    if provider in {"gemini", "groq"}:
+        result = _remote_lyrics(brief, provider, model, timeout)
+        target = Path(output)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(result["lyrics"] + "\\n", encoding="utf-8")
+        report_path = target.with_suffix(target.suffix + ".json")
+        report_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        result["output_file"] = str(target)
+        result["report_file"] = str(report_path)
+        return result
     selected_model = model or os.getenv("SONG_BUILDER_LYRICS_MODEL", DEFAULT_MODEL)
     endpoint = (base_url or os.getenv("SONG_BUILDER_OLLAMA_URL", DEFAULT_BASE_URL)).rstrip("/")
     if not selected_model.strip():
