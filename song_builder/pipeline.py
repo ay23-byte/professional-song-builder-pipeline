@@ -6,8 +6,8 @@ from pathlib import Path
 
 from .audio import render_instrumental_wav
 from .composition import make_arrangement, save_arrangement, write_midi
-from .mixing import assemble_vocal_mix, preserve_vocal_stem
 from .mastering import master_wav
+from .mixing import assemble_vocal_mix, preserve_vocal_stem
 
 
 def build_song(brief, output, vocal_wav=None):
