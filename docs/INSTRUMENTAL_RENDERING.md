@@ -5,9 +5,9 @@ synthesizer. It creates a stereo 44.1 kHz, 16-bit WAV, a multi-track MIDI arrang
 arrangement/metadata, and an instrumental marker file. If FFmpeg is installed, an MP3 copy is
 also created.
 
-The renderer layers synthesized lead, bass, pad and percussion parts over a named song form
-(intro, verse, chorus, bridge, final chorus and outro). The arrangement is editable in a DAW
-through the exported MIDI.
+The renderer layers lead, bass, pad and percussion parts over a named song form (intro, verse,
+chorus, bridge, final chorus and outro). The arrangement is editable in a DAW through the
+exported multi-track MIDI.\n\nIf FluidSynth is installed and `SONG_BUILDER_SOUNDFONT` points to a SoundFont file that you are\nlicensed to use, the pipeline renders through that SoundFont. Otherwise it uses the built-in\nCPU synthesizer. The project does not download or bundle third-party SoundFonts.
 
 ## Important quality boundary
 
