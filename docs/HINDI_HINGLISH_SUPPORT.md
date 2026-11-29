@@ -38,3 +38,28 @@ No candidate above has been proven to generate a professional, note-accurate Hin
 ## Current tested boundary
 
 The repository tests validate language tagging, Devanagari detection, Hinglish code-switch segmentation, note alignment, and manifest metadata. They do not constitute an acoustic singing test. To claim end-to-end Hindi/Hinglish singing, a compatible model/voicebank must render an actual vocal WAV and pass a listening test for pronunciation, melody alignment, timing, and naturalness.
+
+
+## User-authored pronunciation lexicon preflight
+
+The repository also provides an exact, language-scoped pronunciation lexicon checker.
+Copy `examples/pronunciation_lexicon.example.json`, then replace each placeholder with
+the actual phoneme aliases supported by the singer/voicebank you selected. Run:
+
+~~~bash
+song-builder pronunciation-check \
+  --brief examples/hindi_hinglish_vocal_brief.json \
+  --lexicon my-pronunciation-lexicon.json
+~~~
+
+The JSON report shows each lyric entry, its language tag, the user-provided phoneme list,
+and any missing mapping. Lookup is exact after Unicode NFC normalization and case folding;
+there is no automatic transliteration, pronunciation guessing, or syllabification. The
+`+` sustain token is excluded from lookup.
+
+This deliberately does not write `phoneme_overrides` into USTX. OpenUtau override formats
+and alias inventories are voicebank/phonemizer-specific, and an unverified generic mapping
+could create a broken project or misleading pronunciation. Treat the report as a preparation
+check, verify aliases in the installed bank, manually review phonemes in OpenUtau, render a
+real WAV, and audition every language switch. A complete report is not proof of acoustic
+pronunciation or singing quality.
