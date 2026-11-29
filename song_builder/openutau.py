@@ -18,7 +18,7 @@ USTX_VERSION = "0.9"
 def _lyrics_as_entries(lyrics, alignment="word", languages=("en",)):
     """Return clean lyric entries with inline language markers removed."""
     parsed = parse_lyric_entries(lyrics, alignment, languages)
-    if alignment == "note" and "|" not in re.sub(r"(?m)^\\s*\\[[^\\]]+\\]\\s*$", " ", lyrics):
+    if alignment == "note" and "|" not in re.sub(r"(?m)^\s*\[[^\]]+\]\s*$", " ", lyrics):
         raise ValueError(
             "lyric_alignment='note' requires '|' separators between note entries; "
             "use '+' as an explicit sustained-syllable entry."
