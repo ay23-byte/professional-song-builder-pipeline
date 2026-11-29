@@ -183,14 +183,19 @@ jobs:
 
       - name: Write GitHub Actions run summary
         if: always()
+        env:
+          SONG_TITLE: ${{ inputs.title }}
+          SONG_TYPE: ${{ inputs.song_type }}
+          SONG_LANGUAGES: ${{ inputs.languages }}
+          SONG_PROVIDER: ${{ inputs.provider }}
         run: |
           {
             echo "## Song Builder run"
             echo
-            echo "- Song: **${{ inputs.title }}**"
-            echo "- Type: **${{ inputs.song_type }}**"
-            echo "- Languages: ` ${{ inputs.languages }} `"
-            echo "- Provider selection: **${{ inputs.provider }}**"
+            echo "- Song: **$SONG_TITLE**"
+            echo "- Type: **$SONG_TYPE**"
+            echo "- Languages: `$SONG_LANGUAGES`"
+            echo "- Provider selection: **$SONG_PROVIDER**"
             echo
             echo "Download the `song-builder-output` artifact below this run for generated files."
             echo
