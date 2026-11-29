@@ -3,13 +3,13 @@
 The adapter never fabricates vocals: it invokes an explicitly configured renderer,
 then validates the actual WAV before the production pipeline accepts it.
 """
+from dataclasses import asdict
 import json
 import math
+from pathlib import Path
 import shlex
 import subprocess
 import wave
-from dataclasses import asdict
-from pathlib import Path
 
 
 REQUIRED_PLACEHOLDERS = {"manifest", "output"}
