@@ -79,6 +79,7 @@ jobs:
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      SONG_BUILDER_SINGING_RENDERER: ${{ secrets.SONG_BUILDER_SINGING_RENDERER }}
       PYTHONUNBUFFERED: "1"
     steps:
       - name: Check out repository
@@ -178,6 +179,12 @@ jobs:
           )
           if [[ -n "$SONG_MODEL" ]]; then
             args+=(--model "$SONG_MODEL")
+          fi
+          if [[ -n "$SONG_BUILDER_SINGING_RENDERER" ]]; then
+            echo "A singing renderer command is configured; invoking the renderer adapter."
+            args+=(--singing-renderer "$SONG_BUILDER_SINGING_RENDERER")
+          else
+            echo "No singing renderer command is configured; vocal jobs will prepare lyrics and score only."
           fi
           song-builder "${args[@]}" | tee output/create-song-result.json
 
