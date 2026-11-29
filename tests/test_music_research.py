@@ -116,3 +116,9 @@ def test_analyze_falls_back_when_public_chart_times_out(brief, tmp_path, monkeyp
     assert saved["chart_error"] == "Apple Music chart returned HTTP 504"
     assert "Do not invent current trends" in captured["prompt"]
     assert saved["ready_for_songwriting"] is True
+
+
+def test_default_gemini_model_is_current_supported_model():
+    from song_builder.music_research import DEFAULT_MODELS
+
+    assert DEFAULT_MODELS["gemini"] == "gemini-3.8-flash"
