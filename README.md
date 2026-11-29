@@ -114,6 +114,19 @@ performances. See docs/GENRE_GROOVES.md.
 Arrangements, MIDI time-signature metadata, audio duration, and OpenUtau vocal-score timing now
 share support for 2/4, 3/4, 4/4, 6/8, and 12/8. See docs/METER_AWARE_ARRANGEMENTS.md.
 
+## SoundFont and FluidSynth preflight
+
+Before relying on a local SoundFont, inspect the basic prerequisites without modifying files:
+
+~~~powershell
+song-builder soundfont-preflight --soundfont "C:\\Audio\\SoundFonts\\my-bank.sf2"
+~~~
+
+Omit `--soundfont` to use `SONG_BUILDER_SOUNDFONT`. The check recognizes SF2 containers and
+locates FluidSynth, but deliberately does not claim that audio has rendered successfully.
+It does not download banks or verify their licenses or musical quality. See
+[the SoundFont preflight guide](docs/SOUNDFONT_PREFLIGHT.md).
+
 ## Instrumental quality boundary
 
 The built-in instrumental audio is an original CPU-synthesized preview, not a recording of real
