@@ -71,7 +71,7 @@ def _add_drum(buffer, start, kind, velocity, sample_rate, rng):
 
 
 def _render_with_soundfont(midi_path, target, sample_rate):
-    """Render with a user-supplied licensed SoundFont when FluidSynth is configured."""
+    """Render and validate a user-supplied SoundFont through FluidSynth."""
     soundfont = os.environ.get("SONG_BUILDER_SOUNDFONT")
     if not soundfont:
         return None
@@ -83,30 +83,66 @@ def _render_with_soundfont(midi_path, target, sample_rate):
         raise FileNotFoundError(f"Configured SoundFont does not exist: {soundfont_path}")
     if midi_path is None or not pathlib.Path(midi_path).is_file():
         raise FileNotFoundError("A MIDI arrangement is required for SoundFont rendering.")
-    subprocess.run(
-        [
-            executable, "-ni", "-T", "wav", "-O", "s16", "-r", str(sample_rate),
-            "-F", str(target), str(soundfont_path), str(midi_path),
-        ],
-        check=True, capture_output=True,
-    )
-    with wave.open(str(target), "rb") as rendered:
-        if rendered.getnchannels() != 2 or rendered.getsampwidth() != 2:
-            raise RuntimeError("FluidSynth must produce stereo 16-bit PCM WAV output.")
-        frames = rendered.readframes(rendered.getnframes())
-        sample_count = rendered.getnframes()
-        channels = rendered.getnchannels()
-        sample_rate_out = rendered.getframerate()
+
+    command = [
+        executable, "-ni", "-T", "wav", "-O", "s16", "-r", str(sample_rate),
+        "-F", str(target), str(soundfont_path), str(midi_path),
+    ]
+    try:
+        result = subprocess.run(
+            command, check=True, capture_output=True, text=True, timeout=600,
+        )
+    except subprocess.CalledProcessError as exc:
+        target.unlink(missing_ok=True)
+        detail = (exc.stderr or exc.stdout or str(exc)).strip()
+        raise RuntimeError(f"FluidSynth rendering failed: {detail[-1200:]}") from exc
+    except subprocess.TimeoutExpired as exc:
+        target.unlink(missing_ok=True)
+        raise RuntimeError("FluidSynth rendering exceeded the 600-second timeout.") from exc
+
+    try:
+        with wave.open(str(target), "rb") as rendered:
+            channels = rendered.getnchannels()
+            bit_depth = rendered.getsampwidth() * 8
+            sample_rate_out = rendered.getframerate()
+            sample_count = rendered.getnframes()
+            frames = rendered.readframes(sample_count)
+    except (OSError, EOFError, wave.Error) as exc:
+        target.unlink(missing_ok=True)
+        raise RuntimeError("FluidSynth did not produce a readable PCM WAV file.") from exc
+
+    if channels != 2 or bit_depth != 16:
+        target.unlink(missing_ok=True)
+        raise RuntimeError("FluidSynth must produce stereo 16-bit PCM WAV output.")
+    if sample_rate_out != sample_rate:
+        target.unlink(missing_ok=True)
+        raise RuntimeError(
+            f"FluidSynth sample-rate mismatch: requested {sample_rate}, got {sample_rate_out}."
+        )
+    if sample_count <= 0 or len(frames) != sample_count * channels * 2:
+        target.unlink(missing_ok=True)
+        raise RuntimeError("FluidSynth produced an empty or truncated WAV file.")
+
     samples = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
     peak = float(np.max(np.abs(samples))) if samples.size else 0.0
     rms = float(np.sqrt(np.mean(np.square(samples)))) if samples.size else 0.0
+    if peak < 1e-5 or rms < 1e-6:
+        target.unlink(missing_ok=True)
+        raise RuntimeError("FluidSynth produced silent audio; refusing to accept the render.")
+
     return {
         "renderer": "fluidsynth_soundfont", "sample_rate": sample_rate_out,
-        "channels": channels, "bit_depth": 16,
+        "channels": channels, "bit_depth": bit_depth,
         "duration_seconds": sample_count / sample_rate_out,
         "peak_dbfs": round(20 * math.log10(max(peak, 1e-9)), 2),
         "rms_dbfs": round(20 * math.log10(max(rms, 1e-9)), 2),
-        "mastering_note": "SoundFont render; peak/RMS measured, not LUFS-certified mastering.",
+        "render_validation": {
+            "wav_readable": True, "stereo_pcm16": True,
+            "requested_sample_rate_matched": True,
+            "non_silent": True, "content_quality_audited": False,
+        },
+        "fluidsynth_stderr": (result.stderr or "").strip()[-500:],
+        "mastering_note": "SoundFont render; technical WAV checks passed, not LUFS-certified mastering.",
     }
 
 
