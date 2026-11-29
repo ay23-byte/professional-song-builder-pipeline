@@ -20,6 +20,23 @@ python -m song_builder.cli doctor
 python -m song_builder.cli build --brief examples/song_brief.json --output output/demo
 ~~~
 
+## Local AI lyric generation
+
+Generate original structured lyrics from a song idea using a locally running Ollama model.
+This adds no paid API dependency and does not send prompts to a cloud provider:
+
+```powershell
+ollama pull qwen2.5:3b
+ollama serve
+song-builder generate-lyrics --brief examples/ai_lyrics_brief.json --output output/new-song/lyrics.txt
+```
+
+The command writes `lyrics.txt` and a JSON validation sidecar. It supports Hindi,
+English and Hinglish language markers when requested by the brief. Review generated
+lyrics before score export. This feature generates lyrics only; it does not create
+melodies, phonemes, singing audio, or verify pronunciation. See
+[local AI lyric generation](docs/AI_LYRIC_GENERATION.md).
+
 ## Vocal and paired vocal/instrumental workflow
 
 Run vocal preflight first to catch missing lyrics, lyric/note-count mismatches, and language-specific
