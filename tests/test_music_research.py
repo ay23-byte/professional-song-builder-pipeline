@@ -1,11 +1,12 @@
 import json
-from unittest.mock import patch
 
 import pytest
 
 from song_builder.brief import SongBrief
 from song_builder.music_research import (
-    _parse_analysis, analyze_music_trends, fetch_chart,
+    _parse_analysis,
+    analyze_music_trends,
+    fetch_chart,
 )
 
 
