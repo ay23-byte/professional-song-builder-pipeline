@@ -157,6 +157,8 @@ def test_build_assembles_real_vocal_and_preserves_stems(song_type, tmp_path):
         assert master.getnframes() > 0
     metadata = json.loads((output / "metadata.json").read_text(encoding="utf-8"))
     assert metadata["vocal_mix"]["renderer"] == "external_vocal_wav_mix"
+    assert metadata["vocal_audio_quality"]["status"] == "signal_diagnostics_completed"
+    assert metadata["vocal_audio_quality"]["singing_content_verified"] is False
     assert metadata["mastering"]["status"] in {"mastered", "bypassed_ffmpeg_unavailable"}
     assert metadata["production_status"] == "assembled_with_user_rendered_vocal"
 

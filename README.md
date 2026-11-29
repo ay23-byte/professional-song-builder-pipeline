@@ -174,3 +174,15 @@ song-builder singing-engines --brief examples/hindi_hinglish_vocal_brief.json
 ~~~
 
 The report detects basic host facts and optional CUDA/DirectML package availability without installing packages or downloading model weights. It distinguishes detected hardware from verified model execution. Intel Iris Xe is reported as unknown rather than guessed, and every candidate remains not production-ready until a real vocal is rendered and auditioned. See [the singing engine evaluation](docs/SINGING_ENGINE_EVALUATION.md) for the evidence and limits.
+
+
+## Rendered vocal signal-quality check
+
+After exporting and rendering a vocal, inspect its technical signal before assembling the song:
+
+~~~bash
+song-builder vocal-audio-check --wav output/rendered-vocal.wav
+song-builder vocal-audio-check --wav output/rendered-vocal.wav --expected-duration 180
+~~~
+
+The report checks PCM16 WAV structure, peak/RMS, possible clipping, DC offset, leading/trailing silence, mostly-silent windows, and duration mismatch. Song builds also include these diagnostics in `metadata.json`. Warnings are review prompts, not proof of bad singing; a signal report cannot determine whether audio is sung, intelligible, in tune, or musically good. Listen to the complete vocal before release.

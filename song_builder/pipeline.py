@@ -9,6 +9,7 @@ from .composition import make_arrangement, save_arrangement, write_midi
 from .mastering import master_wav
 from .mixing import assemble_vocal_mix, preserve_vocal_stem
 from .singing_backend import render_with_external_backend
+from .vocal_audio_qa import inspect_vocal_audio
 
 
 def build_song(brief, output, vocal_wav=None, singing_renderer=None,
@@ -42,6 +43,7 @@ def build_song(brief, output, vocal_wav=None, singing_renderer=None,
     )
 
     vocal_report = None
+    vocal_audio_quality = None
     if singing_renderer:
         vocal_report = render_with_external_backend(
             singing_renderer, brief, arrangement_path, midi_path, lyrics_path,
@@ -56,6 +58,9 @@ def build_song(brief, output, vocal_wav=None, singing_renderer=None,
         vocal_source = Path(vocal_wav)
         if not vocal_source.is_file():
             raise FileNotFoundError(f"rendered vocal WAV not found: {vocal_source}")
+        vocal_audio_quality = inspect_vocal_audio(
+            vocal_source, expected_duration_seconds=audio_report["duration_seconds"]
+        )
         preserve_vocal_stem(vocal_source, out / "vocal.wav")
         premaster_path = out / ".premaster.wav"
         mix_report = assemble_vocal_mix(
@@ -88,6 +93,7 @@ def build_song(brief, output, vocal_wav=None, singing_renderer=None,
         "sections": arrangement["sections"],
         "audio_render": audio_report,
         "singing_render": vocal_report,
+        "vocal_audio_quality": vocal_audio_quality,
         "vocal_mix": master_report.get("mix") if master_report and "mix" in master_report else None,
         "mastering": master_report.get("mastering") if master_report else None,
         "production_status": production_status,
