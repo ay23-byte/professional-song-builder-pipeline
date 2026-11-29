@@ -1,0 +1,16 @@
+{
+  "title": "Dil Se Rise",
+  "genre": "indian-fusion",
+  "mood": "hopeful",
+  "language": "multilingual",
+  "languages": ["hi", "en", "hi-Latn"],
+  "code_switching": true,
+  "bpm": 96,
+  "duration_seconds": 180,
+  "key": "C",
+  "theme": "Courage and a new beginning",
+  "song_type": "vocal",
+  "lyrics_mode": "provided",
+  "lyric_alignment": "note",
+  "lyrics": "[Verse 1]\n{hi}दिल | {hi}से | {hi-Latn}mera | {hi-Latn}dil | {en}will | {en}rise | +\n[Chorus]\n{hi}नई | {hi}सुबह | {en}is | {en}calling | {hi-Latn}sapna | {hi-Latn}mera | +"
+}
