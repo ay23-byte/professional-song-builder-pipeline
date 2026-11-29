@@ -29,11 +29,11 @@ def test_hindi_hinglish_request_is_flagged_for_unverified_candidates():
                       languages=("hi-Latn", "en"), code_switching=True)
     report = singing_engine_report(brief)
     assert report["requested_languages"] == ["en", "hi"]
-    openutau, soulx, vocalrender, yue2 = report["engines"]
-    assert openutau["requested_language_fit"] == "unverified-for-Hindi-Hinglish"
-    assert soulx["requested_language_fit"] == "unsupported-Hindi-Hinglish"
-    assert vocalrender["requested_language_fit"] == "unsupported-Hindi-Hinglish"
-    assert yue2["requested_language_fit"] == "unverified-for-requested-languages"
+    by_id = {engine["id"]: engine for engine in report["engines"]}
+    assert by_id["openutau-diffsinger"]["requested_language_fit"] == "unverified-for-Hindi-Hinglish"
+    assert by_id["soulx-singer"]["requested_language_fit"] == "unsupported-Hindi-Hinglish"
+    assert by_id["vocalrender"]["requested_language_fit"] == "unsupported-Hindi-Hinglish"
+    assert by_id["yue2"]["requested_language_fit"] == "unverified-for-requested-languages"
 
 
 def test_english_request_does_not_claim_soulx_or_vocalrender_are_integrated():
