@@ -3,9 +3,9 @@
 Explicit inline markers use {hi}, {en}, or {hi-Latn}. Devanagari script is
 recognized automatically; Latin-script Hindi needs an explicit {hi-Latn} marker.
 """
-from collections import Counter
 import re
 import unicodedata
+from collections import Counter
 
 LANGUAGE_MARKER = re.compile(r"^\{([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)\}$")
 SECTION_HEADER = re.compile(r"^\[[^\]]+\]$")
@@ -40,6 +40,8 @@ def parse_lyric_entries(lyrics, alignment="word", languages=("en",)):
     """
     if alignment not in {"word", "note"}:
         raise ValueError("alignment must be 'word' or 'note'")
+    if alignment == "note" and "|" not in re.sub(r"(?m)^\s*\[[^\]]+\]\s*$", " ", lyrics or ""):
+        raise ValueError("lyric_alignment='note' requires '|' separators between note entries.")
     source = re.sub(r"(?m)^\s*\[[^\]]+\]\s*$", " ", lyrics or "")
     raw_entries = source.split("|") if alignment == "note" else WORD_SPLIT.split(source.strip())
     active_language = _default_language(languages)
