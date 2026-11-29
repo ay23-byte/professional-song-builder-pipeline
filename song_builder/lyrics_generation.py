@@ -289,7 +289,7 @@ def generate_lyrics(
     provider: str = "local",
     research_report: str | Path | None = None,
 ) -> dict:
-    """Generate lyrics using a locally running Ollama-compatible chat API."""
+    """Generate original lyrics with local Ollama or a supported cloud provider."""
     brief.validate()
     research_context = load_research_context(research_report) if research_report else None
     if provider == "auto":
