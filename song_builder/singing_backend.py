@@ -5,7 +5,6 @@ then validates the actual WAV before the production pipeline accepts it.
 """
 import json
 import math
-import os
 import shlex
 import subprocess
 import wave
@@ -54,7 +53,9 @@ def _inspect_rendered_wav(path, expected_sample_rate=44100):
     if not math.isfinite(peak) or not math.isfinite(rms):
         raise RuntimeError("singing renderer output contains invalid sample values")
     return {
-        "status": "rendered_and_audio_validated",
+        "status": "wav_format_validated_non_silent",
+        "singing_content_verified": False,
+        "content_review_note": "Format and signal checks cannot prove that audio is singing; listen to the vocal before release.",
         "sample_rate": sample_rate,
         "channels": channels,
         "bit_depth": 16,
@@ -74,7 +75,7 @@ def render_with_external_backend(command, brief, arrangement_path, midi_path, ly
     if not isinstance(command, str) or not command.strip():
         raise ValueError("singing renderer command must be a non-empty command template")
     try:
-        arguments = shlex.split(command, posix=os.name != "nt")
+        arguments = shlex.split(command, posix=True)
     except ValueError as error:
         raise ValueError(f"invalid singing renderer command: {error}") from error
     if not arguments:
