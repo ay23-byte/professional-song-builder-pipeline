@@ -10,6 +10,7 @@ from .openutau_preflight import inspect_openutau_installation
 from .pipeline import build_song
 from .pronunciation import inspect_pronunciation_coverage
 from .singing_engines import singing_engine_report
+from .soundfont_preflight import inspect_soundfont
 from .track_mixing import mix_openutau_language_tracks
 from .vocal_audio_qa import inspect_vocal_audio
 from .vocal_preflight import inspect_vocal_readiness
@@ -28,6 +29,8 @@ def main():
     pronunciation.add_argument("--lexicon", required=True, help="user-authored version-1 JSON pronunciation lexicon")
     engines = sub.add_parser("singing-engines")
     engines.add_argument("--brief", help="optional song brief for requested-language fit analysis")
+    soundfont_check = sub.add_parser("soundfont-preflight")
+    soundfont_check.add_argument("--soundfont", help="optional SF2 path; defaults to SONG_BUILDER_SOUNDFONT")
     openutau_check = sub.add_parser("openutau-preflight")
     openutau_check.add_argument("--app-path", help="optional path to OpenUtau.exe or app bundle")
     openutau_check.add_argument("--singers-dir", help="optional OpenUtau Singers directory")
@@ -102,6 +105,8 @@ def main():
     elif args.command == "singing-engines":
         brief = load_brief(args.brief) if args.brief else None
         print(json.dumps(singing_engine_report(brief), indent=2, ensure_ascii=False))
+    elif args.command == "soundfont-preflight":
+        print(json.dumps(inspect_soundfont(args.soundfont), indent=2, ensure_ascii=False))
     elif args.command == "openutau-preflight":
         print(json.dumps(inspect_openutau_installation(args.app_path, args.singers_dir), indent=2, ensure_ascii=False))
     elif args.command == "vocal-audio-check":
