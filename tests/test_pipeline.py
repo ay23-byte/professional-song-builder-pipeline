@@ -1,6 +1,7 @@
 import wave
 
 import pytest
+
 from song_builder.brief import SongBrief
 from song_builder.composition import make_arrangement, write_midi
 from song_builder.pipeline import build_song
