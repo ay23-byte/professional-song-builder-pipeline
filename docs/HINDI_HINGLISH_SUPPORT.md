@@ -25,7 +25,7 @@ The vocal preflight report now includes `lyric_language_counts`. The external re
 
 This is language identification and metadata plumbing, **not automatic Hindi phoneme generation**. Hindi and Hinglish voicebanks use different phoneme inventories and alias conventions. A renderer must explicitly implement the language tags and map Hindi/Latin Hindi to the exact phonemes or voicebank aliases it supports. Do not assume English ARPAsing can pronounce Devanagari or Hinglish correctly.
 
-OpenUtau itself warns that voicebank compatibility is language- and bank-dependent; a phonemizer does not make an unsupported bank multilingual. Inspect phonemes in the editor and audition every language switch before accepting a vocal.
+OpenUtau itself warns that voicebank compatibility is language- and bank-dependent; a phonemizer does not make an unsupported bank multilingual. OpenUtau currently supports only one phonemizer per track, so switching from a Hindi phonemizer to an English phonemizer inside the same track is not available. For Hinglish, use a voicebank with a single phonemizer that explicitly supports both languages, or use carefully prepared phoneme overrides / separate vocal tracks. This project's USTX exporter strips language markers from lyric text and reports language counts; it does not switch phonemizers or guarantee Hindi pronunciation. Inspect phonemes in the editor and audition every language switch before accepting a vocal.
 
 ## Singing-engine evaluation (why no model is auto-enabled yet)
 
