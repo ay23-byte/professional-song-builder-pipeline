@@ -38,7 +38,7 @@ def _validate_language_renderers(languages, singer_id, phonemizer, language_sing
         )
     for language in languages:
         if not isinstance(singer_map[language], str) or not singer_map[language].strip():
-            raise ValueError(f"invalid singer ID for language {language!r}")
+            raise ValueError(f"invalid singer_id for language {language!r}")
         if not isinstance(phonemizer_map[language], str) or not phonemizer_map[language].strip():
             raise ValueError(f"invalid phonemizer for language {language!r}")
     return singer_map, phonemizer_map
