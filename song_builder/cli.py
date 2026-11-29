@@ -32,9 +32,23 @@ def main():
     export = sub.add_parser("export-openutau")
     export.add_argument("--brief", required=True)
     export.add_argument("--output", required=True)
-    export.add_argument("--singer-id", required=True)
-    export.add_argument("--phonemizer", required=True)
+    export.add_argument("--singer-id", help="default singer ID for a single-language vocal")
+    export.add_argument("--phonemizer", help="default phonemizer for a single-language vocal")
+    export.add_argument("--language-singer", action="append", default=[], metavar="LANG=ID", help="language-specific singer ID; repeat for each language")
+    export.add_argument("--language-phonemizer", action="append", default=[], metavar="LANG=NAME", help="language-specific phonemizer; repeat for each language")
     args = parser.parse_args()
+
+    def parse_language_map(items, option_name):
+        result = {}
+        for item in items:
+            if "=" not in item:
+                parser.error(f"{option_name} entries must use LANG=VALUE")
+            language, value = item.split("=", 1)
+            language, value = language.strip(), value.strip()
+            if not language or not value or language in result:
+                parser.error(f"invalid or duplicate {option_name} entry: {item!r}")
+            result[language] = value
+        return result
     if args.command == "doctor":
         print(json.dumps({
             "python": "ok",
@@ -56,6 +70,8 @@ def main():
     elif args.command == "export-openutau":
         print(json.dumps(export_ustx(
             load_brief(args.brief), args.output, args.singer_id, args.phonemizer,
+            parse_language_map(args.language_singer, "--language-singer"),
+            parse_language_map(args.language_phonemizer, "--language-phonemizer"),
         ), indent=2))
     else:
         if args.renderer_timeout < 1:
