@@ -69,31 +69,33 @@ arrangement ideas; avoid overproduced or contradictory directions.
 """
 
 
-def _call_provider(provider: str, model: str, prompt: str, timeout: int) -> str:
+def _call_provider(provider: str, model: str | None, prompt: str, timeout: int) -> str:
+    if provider not in {"gemini", "groq"}:
+        raise ValueError("provider must be auto, gemini, or groq")
+    selected_model = model or DEFAULT_MODELS[provider]
     if provider == "gemini":
         key = os.getenv("GEMINI_API_KEY")
         if not key:
             raise ValueError("GEMINI_API_KEY is required for provider=gemini")
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{selected_model}:generateContent"
         body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0.35, "maxOutputTokens": 1800}}
         headers = {"x-goog-api-key": key}
-    elif provider == "groq":
+    else:
         key = os.getenv("GROQ_API_KEY")
         if not key:
             raise ValueError("GROQ_API_KEY is required for provider=groq")
         url = "https://api.groq.com/openai/v1/chat/completions"
-        body = {"model": model, "messages": [
+        body = {"model": selected_model, "messages": [
             {"role": "system", "content": "Return valid JSON only."},
             {"role": "user", "content": prompt}],
             "temperature": 0.35, "max_tokens": 1800,
             "response_format": {"type": "json_object"}}
         headers = {"Authorization": f"Bearer {key}"}
-    else:
-        raise ValueError("provider must be auto, gemini, or groq")
     request = urllib.request.Request(
         url, data=json.dumps(body).encode("utf-8"),
-        headers={**headers, "Content-Type": "application/json"}, method="POST",
+        headers={**headers, "Content-Type": "application/json", "User-Agent": "SongBuilder/0.1"},
+        method="POST",
     )
     try:
         with open_url_with_retry(request, timeout, provider, "music-director") as response:
@@ -163,11 +165,15 @@ def direct_music_style(
     prompt = _prompt(brief, research)
 
     def request_direction(candidate: str) -> str:
-        candidate_model = model if candidate == initial_provider else DEFAULT_MODELS[candidate]
+        candidate_model = (
+            model if candidate == initial_provider and model else DEFAULT_MODELS[candidate]
+        )
         return _call_provider(candidate, candidate_model, prompt, timeout)
 
     provider, content = call_with_auto_fallback(initial_provider, auto_requested, request_direction)
-    selected_model = model or DEFAULT_MODELS[provider]
+    selected_model = (
+        model if provider == initial_provider and model else DEFAULT_MODELS[provider]
+    )
     cleaned = content.strip()
     if cleaned.startswith("```"):
         cleaned = cleaned.split("\n", 1)[-1].rsplit("```", 1)[0].strip()

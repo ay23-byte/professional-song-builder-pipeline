@@ -166,3 +166,37 @@ def test_auto_provider_recovers_primary_after_secondary_403(brief, tmp_path, mon
     assert calls == ["gemini", "groq", "gemini"]
     assert result["provider"] == "gemini"
     assert result["model"] == "gemini-3.8-flash"
+
+
+def test_analyze_default_model_none_uses_real_model_url_and_user_agent(
+    brief, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setattr("song_builder.music_research.fetch_chart", lambda *args, **kwargs: [])
+    captured = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "candidates": [{"content": {"parts": [{"text": json.dumps(_analysis())}]}}]
+            }).encode("utf-8")
+
+    def fake_urlopen(request, timeout=None):
+        captured["url"] = request.full_url
+        captured["headers"] = {k.lower(): v for k, v in request.header_items()}
+        return Response()
+
+    monkeypatch.setattr("song_builder.api_resilience.urllib.request.urlopen", fake_urlopen)
+    result = analyze_music_trends(brief, tmp_path / "default_model.json", provider="auto", model=None)
+    assert "/models/None:" not in captured["url"]
+    assert "/models/gemini-3.8-flash:generateContent" in captured["url"]
+    assert captured["headers"]["user-agent"] == "SongBuilder/0.1"
+    assert result["model"] == "gemini-3.8-flash"
+

@@ -121,6 +121,18 @@ def make_tags(brief: dict) -> str:
     return ",".join(part.strip().replace(",", " ") for part in parts if part.strip())
 
 
+INLINE_LANGUAGE_MARKER = re.compile(r"\{[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*\}\s*")
+
+
+def clean_lyrics_for_heartmula(lyrics: str) -> str:
+    """Strip Song Builder inline language metadata markers before vocal synthesis."""
+    cleaned_lines = []
+    for raw_line in lyrics.splitlines():
+        without_markers = INLINE_LANGUAGE_MARKER.sub("", raw_line)
+        cleaned_lines.append(re.sub(r"[ \t]{2,}", " ", without_markers).strip())
+    return "\n".join(cleaned_lines).strip()
+
+
 def make_remote_script(lyrics: str, tags: str, duration_ms: int) -> str:
     lyrics_b64 = base64.b64encode(lyrics.encode("utf-8")).decode("ascii")
     tags_b64 = base64.b64encode(tags.encode("utf-8")).decode("ascii")
@@ -152,7 +164,7 @@ def main() -> int:
         raise SystemExit("duration-seconds must be between 30 and 600.")
 
     brief = json.loads(Path(args.brief).read_text(encoding="utf-8"))
-    lyrics = Path(args.lyrics).read_text(encoding="utf-8").strip()
+    lyrics = clean_lyrics_for_heartmula(Path(args.lyrics).read_text(encoding="utf-8"))
     if len(lyrics) < 20:
         raise SystemExit("Generated lyrics are empty or too short for a song render.")
 

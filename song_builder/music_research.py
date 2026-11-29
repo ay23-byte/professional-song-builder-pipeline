@@ -107,15 +107,16 @@ Rules:
 """
 
 
-def _request_analysis(provider: str, model: str, prompt: str, timeout: int) -> str:
+def _request_analysis(provider: str, model: str | None, prompt: str, timeout: int) -> str:
+    selected_model = model or DEFAULT_MODELS[provider]
     if provider == "gemini":
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{selected_model}:generateContent"
         body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0.35, "maxOutputTokens": 3500}}
         headers = {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}
     else:
         url = "https://api.groq.com/openai/v1/chat/completions"
-        body = {"model": model,
+        body = {"model": selected_model,
                 "messages": [{"role": "system", "content": "Return valid JSON only."},
                              {"role": "user", "content": prompt}],
                 "temperature": 0.35, "max_tokens": 3500,
@@ -123,7 +124,8 @@ def _request_analysis(provider: str, model: str, prompt: str, timeout: int) -> s
         headers = {"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"}
     request = urllib.request.Request(
         url, data=json.dumps(body).encode("utf-8"),
-        headers={**headers, "Content-Type": "application/json"}, method="POST",
+        headers={**headers, "Content-Type": "application/json", "User-Agent": "SongBuilder/0.1"},
+        method="POST",
     )
     try:
         with open_url_with_retry(request, timeout, provider, "analysis") as response:
@@ -200,11 +202,15 @@ def analyze_music_trends(
     prompt = _analysis_prompt(brief, tracks, reference_notes)
 
     def request_analysis(candidate: str) -> str:
-        candidate_model = model if candidate == initial_provider else DEFAULT_MODELS[candidate]
+        candidate_model = (
+            model if candidate == initial_provider and model else DEFAULT_MODELS[candidate]
+        )
         return _request_analysis(candidate, candidate_model, prompt, timeout)
 
     provider, content = call_with_auto_fallback(initial_provider, auto_requested, request_analysis)
-    selected_model = model or DEFAULT_MODELS[provider]
+    selected_model = (
+        model if provider == initial_provider and model else DEFAULT_MODELS[provider]
+    )
     analysis = _parse_analysis(content)
     report = {
         "schema_version": 1,

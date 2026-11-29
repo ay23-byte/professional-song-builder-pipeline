@@ -10,8 +10,18 @@ _SPEC = importlib.util.spec_from_file_location("run_kaggle_heartmula", _MODULE_P
 assert _SPEC is not None and _SPEC.loader is not None
 _MODULE = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(_MODULE)
+clean_lyrics_for_heartmula = _MODULE.clean_lyrics_for_heartmula
 make_remote_script = _MODULE.make_remote_script
 make_tags = _MODULE.make_tags
+
+
+def test_clean_lyrics_strips_inline_language_markers() -> None:
+    raw = "[Verse 1]\n{hi}नई सुबह {en}new light\n[Chorus]\n{hi-Latn}ab udaan hai"
+    cleaned = clean_lyrics_for_heartmula(raw)
+    assert "{hi}" not in cleaned
+    assert "{en}" not in cleaned
+    assert "{hi-Latn}" not in cleaned
+    assert "[Verse 1]\nनई सुबह new light\n[Chorus]\nab udaan hai" == cleaned
 
 
 def test_make_tags_uses_directed_style_and_singing_tags() -> None:
