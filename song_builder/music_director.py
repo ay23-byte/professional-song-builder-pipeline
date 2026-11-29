@@ -167,7 +167,7 @@ def direct_music_style(
         return _call_provider(candidate, candidate_model, prompt, timeout)
 
     provider, content = call_with_auto_fallback(initial_provider, auto_requested, request_direction)
-    selected_model = model if provider == initial_provider else DEFAULT_MODELS[provider]
+    selected_model = model or DEFAULT_MODELS[provider]
     cleaned = content.strip()
     if cleaned.startswith("```"):
         cleaned = cleaned.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
