@@ -15,6 +15,7 @@ from .pronunciation import inspect_pronunciation_coverage
 def prepare_openutau_bundle(
     brief, output, singer_id=None, phonemizer=None,
     language_singers=None, language_phonemizers=None, lexicon_path=None,
+    singer_profile_metadata=None,
 ):
     """Write USTX, MIDI, arrangement, lyrics, manifest and human render checklist."""
     brief.validate()
@@ -56,6 +57,7 @@ def prepare_openutau_bundle(
         "arrangement_reference_midi": midi_path.name,
         "arrangement_json": arrangement_path.name,
         "source_lyrics": lyrics_path.name,
+        "singer_profile": singer_profile_metadata,
         "tracks": [
             {
                 "language": language,

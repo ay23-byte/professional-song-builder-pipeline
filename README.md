@@ -73,6 +73,23 @@ previous report without fetching the chart again. This stage creates lyrics only
 compose a melody, generate phonemes, synthesize singing, or verify pronunciation. See
 [research-led songwriting](docs/RESEARCH_DRIVEN_SONGWRITING.md).
 
+## Selectable singer profiles
+
+You can keep your chosen OpenUtau singers and language-specific phonemizers in a
+user-maintained registry, then select one profile when preparing a vocal render
+bundle. This supports explicit Hindi, English and Hinglish voice routing without
+assuming one phonemizer supports every language.
+
+```powershell
+song-builder singer-profiles --registry singer_profiles.json --brief examples/hindi_hinglish_vocal_brief.json
+song-builder prepare-openutau --brief examples/hindi_hinglish_vocal_brief.json --output output/openutau-session --singer-registry singer_profiles.json --singer-profile my-multilingual-singer --check-voicebank-paths
+```
+
+The registry example is `examples/singer_profiles.example.json`. Replace its
+placeholders with your real installed singer IDs, phonemizers, paths and license
+details. Path checks do not prove a voicebank loads or sings correctly; a real
+render and listening test remain necessary. See [Singer profiles](docs/SINGER_PROFILES.md).
+
 ## Vocal and paired vocal/instrumental workflow
 
 Run vocal preflight first to catch missing lyrics, lyric/note-count mismatches, and language-specific
