@@ -37,9 +37,13 @@ The adapter currently accepts only:
 - Non-silent audio above conservative peak and RMS floors
 
 A missing file, malformed WAV, unsupported format, silent output, nonzero process exit,
-or timeout fails the build. It will never substitute narration TTS, a tone, or an
-instrumental preview for singing. The original validated vocal is kept as
-`vocal.wav`, then mixed with the instrumental and recorded in `metadata.json`.
+or timeout fails the build. These checks validate file format and signal level only;
+they cannot determine whether non-silent audio is genuinely sung vocals rather than a tone,
+speech, or noise. The selected renderer is responsible for producing singing, and the user
+must listen to the vocal before release. The adapter never generates substitute narration,
+tones, or instrumental audio itself. The original validated vocal is kept as
+`vocal.wav`, then mixed with the instrumental and recorded in `metadata.json`. Metadata explicitly records
+that singing content has not been machine-verified.
 
 ## Important model boundary
 
