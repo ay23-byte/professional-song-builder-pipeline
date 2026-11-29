@@ -286,7 +286,7 @@ def test_mastering_fallback_copies_premaster_and_reports_bypass(tmp_path, monkey
     report = master_wav(source, destination)
     assert destination.read_bytes() == source.read_bytes()
     assert report["status"] == "bypassed_ffmpeg_unavailable"
-    assert "not" in report["note"]
+    assert "no loudness or true-peak compliance" in report["note"]
 
 
 def test_two_pass_mastering_uses_measured_loudnorm_values(tmp_path, monkeypatch):
