@@ -32,6 +32,7 @@ def main():
     lyrics.add_argument("--base-url", help="Ollama base URL (default: http://127.0.0.1:11434)")
     lyrics.add_argument("--timeout", type=int, default=300)
     lyrics.add_argument("--provider", choices=["auto", "local", "gemini", "groq"], default="auto")
+    lyrics.add_argument("--research-report", help="optional music_research_report.json to guide original creative direction")
     research = sub.add_parser("research-music", help="compare current public music chart trends")
     research.add_argument("--brief", required=True)
     research.add_argument("--output", required=True, help="music_research_report.json output path")
@@ -41,6 +42,16 @@ def main():
     research.add_argument("--model", help="optional Gemini/Groq model override")
     research.add_argument("--reference-notes", help="UTF-8 text file with your own song-listening notes")
     research.add_argument("--timeout", type=int, default=90)
+    director = sub.add_parser("research-and-write", help="research current chart trends, then write an original research-guided song")
+    director.add_argument("--brief", required=True)
+    director.add_argument("--output", required=True, help="lyrics text output path")
+    director.add_argument("--research-output", help="research JSON path (default: music_research_report.json beside lyrics)")
+    director.add_argument("--country", default="in")
+    director.add_argument("--limit", type=int, default=25)
+    director.add_argument("--provider", choices=["auto", "gemini", "groq"], default="auto")
+    director.add_argument("--model", help="optional model override for both research and lyric generation")
+    director.add_argument("--reference-notes", help="UTF-8 file with your own listening notes")
+    director.add_argument("--timeout", type=int, default=90)
     preflight = sub.add_parser("vocal-preflight")
     preflight.add_argument("--brief", required=True)
     pronunciation = sub.add_parser("pronunciation-check")
@@ -125,7 +136,7 @@ def main():
     elif args.command == "generate-lyrics":
         try:
             print(json.dumps(generate_lyrics(
-                load_brief(args.brief), args.output, args.model, args.base_url, args.timeout, args.provider,
+                load_brief(args.brief), args.output, args.model, args.base_url, args.timeout, args.provider, args.research_report,
             ), indent=2, ensure_ascii=False))
         except (FileNotFoundError, RuntimeError, ValueError) as exc:
             parser.error(str(exc))
@@ -137,6 +148,29 @@ def main():
                 load_brief(args.brief), args.output, args.country, args.limit,
                 args.provider, args.model, notes, args.timeout,
             ), indent=2, ensure_ascii=False))
+        except (FileNotFoundError, RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
+    elif args.command == "research-and-write":
+        try:
+            from pathlib import Path
+            brief = load_brief(args.brief)
+            notes = Path(args.reference_notes).read_text(encoding="utf-8") if args.reference_notes else ""
+            research_output = args.research_output or str(Path(args.output).with_name("music_research_report.json"))
+            research_result = analyze_music_trends(
+                brief, research_output, args.country, args.limit,
+                args.provider, args.model, notes, args.timeout,
+            )
+            lyrics_result = generate_lyrics(
+                brief, args.output, args.model, None, args.timeout, args.provider,
+                research_output,
+            )
+            print(json.dumps({
+                "workflow": "research_then_original_lyrics",
+                "research": research_result,
+                "lyrics": lyrics_result,
+                "singing_audio_generated": False,
+                "next_step": "Review lyrics, then compose/align and render with a compatible real singing engine.",
+            }, indent=2, ensure_ascii=False))
         except (FileNotFoundError, RuntimeError, ValueError) as exc:
             parser.error(str(exc))
     elif args.command == "vocal-preflight":
