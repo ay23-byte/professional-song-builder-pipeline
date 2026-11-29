@@ -3,8 +3,9 @@
 An open-source, zero-paid-API-first pipeline for creating original songs and instrumentals.
 
 > Current status: full-length synthesized instrumental previews, editable MIDI arrangements,
-> song briefs, OpenUtau vocal-score export, vocal readiness diagnostics, and real-vocal WAV stem
-> assembly are implemented. Automatic singing WAV synthesis is not yet implemented. Optional
+> song briefs, OpenUtau vocal-score export, vocal readiness diagnostics, real-vocal WAV stem
+> assembly, and a validated external singing-renderer adapter are implemented. No AI singing
+> model is bundled; a compatible renderer must be installed and configured separately. Optional
 > two-pass FFmpeg loudness mastering is available when FFmpeg is installed; it is not a substitute
 > for creative mastering or listening review.
 
@@ -52,6 +53,29 @@ plus an optional FFmpeg master.mp3. See the vocal assembly guide.
 
 The OpenUtau exporter does not claim that an unrendered project is a vocal track. Voicebank language
 support and licensing vary; Hindi/Hinglish pronunciation is not guaranteed.
+
+
+## Optional external singing renderer
+
+A pluggable command adapter can invoke a separately installed singing engine, validate its
+actual WAV output, and automatically assemble it with the instrumental. It never substitutes
+speech TTS or a synthesized tone for a vocal performance.
+
+~~~bash
+song-builder build --brief examples/vocal_brief.json --output output/vocal-song \
+  --singing-renderer "python tools/my_singing_renderer.py --manifest {manifest} --output {output}"
+~~~
+
+The renderer receives a JSON manifest containing the song brief, lyrics, generated MIDI,
+arrangement, output path, and required WAV format. It must produce non-silent 44.1 kHz
+16-bit PCM WAV. The adapter validates the output and fails closed on missing, silent,
+malformed, or incompatible audio. Read [the external renderer protocol](docs/EXTERNAL_SINGING_RENDERER.md)
+before connecting a model.
+
+This is an adapter—not an AI model. SoulX-Singer is being evaluated separately; its
+current documented inference flow needs prepared reference audio and aligned metadata,
+and does not yet map directly from this project's lyrics-plus-MIDI brief. Hindi/Hinglish
+support and CPU feasibility are not assumed.
 
 ## Genre-aware arrangement foundation
 
