@@ -46,8 +46,8 @@ def _validate_language_renderers(languages, singer_id, phonemizer, language_sing
 
 def make_ustx_project(
     brief: SongBrief,
-    singer_id: str = None,
-    phonemizer: str = None,
+    singer_id: str | None = None,
+    phonemizer: str | None = None,
     language_singers=None,
     language_phonemizers=None,
 ):
@@ -148,8 +148,8 @@ def make_ustx_project(
 def export_ustx(
     brief: SongBrief,
     output,
-    singer_id: str = None,
-    phonemizer: str = None,
+    singer_id: str | None = None,
+    phonemizer: str | None = None,
     language_singers=None,
     language_phonemizers=None,
 ):
