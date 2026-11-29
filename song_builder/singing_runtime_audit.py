@@ -58,7 +58,7 @@ def audit_singing_runtime() -> dict:
     }
     candidate_assets = {
         "openutau_install_dir_configured": bool(os.getenv("OPENUTAU_HOME")),
-        "diff singer_checkpoint_configured": bool(os.getenv("DIFFSINGER_CHECKPOINT")),
+        "diffsinger_checkpoint_configured": bool(os.getenv("DIFFSINGER_CHECKPOINT")),
         "voicebank_dir_configured": bool(os.getenv("SONG_BUILDER_VOICEBANK_DIR")),
         "renderer_secret_configured": bool(os.getenv("SONG_BUILDER_SINGING_RENDERER")),
     }
