@@ -2,22 +2,44 @@
 
 This milestone exports an editable OpenUtau .ustx score from a vocal/both song brief.
 It carries the requested tempo, key, melody notes, meter and supplied lyrics into a UTF-8 YAML 1.2
-project. Each supplied lyric token is assigned to one melody note; remaining notes use the
-OpenUtau plus-sign lyric extension. This is a score-export bridge, not automatic lyric writing,
-phoneme alignment, or a headless singing renderer.
+project. It supports two lyric mapping modes:
 
-## Vocal preflight
+- "word" (default): preserves the legacy behavior of assigning whitespace-separated lyric tokens
+  to consecutive melody notes.
+- "note": lets the user explicitly align lyric entries to melody notes using | separators. Each
+  entry maps to exactly one note. Use + as an explicit sustain/melisma entry. Any remaining melody
+  notes after the supplied entries are also assigned +.
 
-Before exporting, run:
+Neither mode performs automatic syllabification or phoneme alignment. This is a score-export bridge,
+not automatic lyric writing or a headless singing renderer.
+
+## Explicit note alignment
+
+Add lyric_alignment set to "note" in the song brief:
+
+~~~json
+{
+  "song_type": "vocal",
+  "lyric_alignment": "note",
+  "lyrics": "[Verse 1]\\nI | want | to | + | sing"
+}
+~~~
+
+The | characters separate note entries. In this example, I, want, to, +, and sing are assigned
+to the first five melody notes. + tells OpenUtau to extend the previous lyric over that note.
+The exporter fills later unused melody notes with +. Do not put a trailing separator or consecutive
+separators in the lyric string.
+
+Use the preflight command to check the score:
 
 ~~~bash
 song-builder vocal-preflight --brief examples/vocal_brief.json
 ~~~
 
-The JSON report checks lyric-token capacity against the generated melody-note count, flags
-missing or overlong lyrics, and warns about manual phoneme review for mixed-language and
-Hindi/Hinglish lyrics. A report with `score_export_ready: true` means only that the score
-can be exported; it does not mean the singer/phonemizer is installed or that a vocal WAV exists.
+The report checks lyric-entry capacity and flags manual alignment review. A successful preflight
+means only that the score can be exported; it does not mean the singer/phonemizer is installed or
+that a vocal WAV exists. In note mode, syllabify the lyric yourself and verify every note in
+OpenUtau—the exporter does not infer syllable boundaries.
 
 ## Requirements
 
