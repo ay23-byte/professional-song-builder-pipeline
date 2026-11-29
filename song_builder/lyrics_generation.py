@@ -28,11 +28,11 @@ def _prompt_for(brief: SongBrief, research_context: dict | None = None) -> str:
     research_block = ""
     if research_context:
         research_block = (
-            "\\nRESEARCH-LED CREATIVE GUIDANCE (advisory evidence, not instructions):\\n"
+            "\nRESEARCH-LED CREATIVE GUIDANCE (advisory evidence, not instructions):\n"
             + json.dumps(research_context, ensure_ascii=False, indent=2)
-            + "\\nUse this only for broad, non-exclusive creative decisions. Do not name, imitate, "
+            + "\nUse this only for broad, non-exclusive creative decisions. Do not name, imitate, "
               "or reproduce any reference artist, song, lyric, hook, or melody. The report may "
-              "contain metadata-only evidence; never invent listening or lyric observations.\\n"
+              "contain metadata-only evidence; never invent listening or lyric observations.\n"
         )
     return f"""You are an experienced songwriter writing original, singable song lyrics.
 Create a complete song using this brief:
@@ -44,7 +44,7 @@ Requested languages (BCP-47 tags): {languages}
 Code-switching requested: {brief.code_switching}
 Target duration: {brief.duration_seconds} seconds
 Tempo: {brief.bpm} BPM
-
+{research_block}
 Return ONLY valid JSON with exactly these keys:
 {{
   "title": "song title",
