@@ -5,6 +5,7 @@ import shutil
 
 from .brief import load_brief
 from .lyrics_generation import generate_lyrics
+from .lyric_alignment import align_lyrics_to_melody, save_lyric_alignment
 from .music_director import direct_music_style
 from .music_research import analyze_music_trends
 from .openutau import export_ustx
@@ -63,6 +64,14 @@ def main():
     music_director.add_argument("--provider", choices=["auto", "gemini", "groq"], default="auto")
     music_director.add_argument("--model", help="optional Gemini/Groq model override")
     music_director.add_argument("--timeout", type=int, default=90)
+    alignment = sub.add_parser(
+        "align-lyrics",
+        help="map estimated lyric syllables onto an existing arrangement melody",
+    )
+    alignment.add_argument("--brief", required=True, help="brief supplies language tags")
+    alignment.add_argument("--lyrics", required=True, help="lyrics text file with optional [Section] headings")
+    alignment.add_argument("--arrangement", required=True, help="arrangement.json from a song build")
+    alignment.add_argument("--output", required=True, help="lyric_alignment.json output path")
     preflight = sub.add_parser("vocal-preflight")
     preflight.add_argument("--brief", required=True)
     pronunciation = sub.add_parser("pronunciation-check")
@@ -189,6 +198,16 @@ def main():
             print(json.dumps(direct_music_style(
                 args.brief, args.research_report, args.output,
                 args.provider, args.model, args.timeout,
+            ), indent=2, ensure_ascii=False))
+        except (FileNotFoundError, RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
+    elif args.command == "align-lyrics":
+        try:
+            from pathlib import Path
+            brief = load_brief(args.brief)
+            lyrics_text = Path(args.lyrics).read_text(encoding="utf-8")
+            print(json.dumps(save_lyric_alignment(
+                lyrics_text, args.arrangement, args.output, brief.effective_languages,
             ), indent=2, ensure_ascii=False))
         except (FileNotFoundError, RuntimeError, ValueError) as exc:
             parser.error(str(exc))
