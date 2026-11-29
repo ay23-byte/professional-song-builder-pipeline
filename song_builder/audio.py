@@ -3,7 +3,7 @@
 A user-supplied licensed SoundFont can be rendered through FluidSynth when configured;
 otherwise the deterministic CPU synthesizer produces a clearly labelled preview.
 """
-import math
+import math  # noqa: I001
 import os
 import pathlib
 import shutil
