@@ -13,7 +13,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .api_resilience import is_transient_provider_error, open_url_with_retry
+from .api_resilience import call_with_auto_fallback, open_url_with_retry
 from .brief import SongBrief
 
 CHART_URL = "https://rss.applemarketingtools.com/api/v2/{country}/music/most-played/{limit}/songs.json"
@@ -126,7 +126,7 @@ def _request_analysis(provider: str, model: str, prompt: str, timeout: int) -> s
         headers={**headers, "Content-Type": "application/json"}, method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with open_url_with_retry(request, timeout, provider, "analysis") as response:
             result = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", errors="replace")[:800]
@@ -196,19 +196,15 @@ def analyze_music_trends(
         # the AI continue from the user's brief without claiming trend evidence.
         tracks = []
         chart_error = str(error)
-    selected_model = model or DEFAULT_MODELS[provider]
+    initial_provider = provider
     prompt = _analysis_prompt(brief, tracks, reference_notes)
-    try:
-        content = _request_analysis(provider, selected_model, prompt, timeout)
-    except RuntimeError as error:
-        if not (
-            auto_requested and provider == "gemini"
-            and os.getenv("GROQ_API_KEY") and is_transient_provider_error(error)
-        ):
-            raise
-        provider = "groq"
-        selected_model = DEFAULT_MODELS[provider]
-        content = _request_analysis(provider, selected_model, prompt, timeout)
+
+    def request_analysis(candidate: str) -> str:
+        candidate_model = model if candidate == initial_provider else DEFAULT_MODELS[candidate]
+        return _request_analysis(candidate, candidate_model, prompt, timeout)
+
+    provider, content = call_with_auto_fallback(initial_provider, auto_requested, request_analysis)
+    selected_model = model if provider == initial_provider else DEFAULT_MODELS[provider]
     analysis = _parse_analysis(content)
     report = {
         "schema_version": 1,
