@@ -2,30 +2,33 @@
 
 An open-source, zero-paid-API-first pipeline for creating original songs and instrumentals.
 
-> Current status: the brief/validation foundation and a CPU-based synthesized instrumental
-> preview engine are implemented. Real singing synthesis, recorded/SoundFont instruments,
-> and commercial-grade mastering are not yet implemented.
+> Current status: full-length synthesized instrumental previews, editable MIDI arrangements,
+> song briefs and an OpenUtau vocal-score export bridge are implemented. Automatic singing WAV
+> synthesis and commercial-grade mastering are not yet implemented.
 
 ## Quick start
 
-```bash
+~~~bash
 python -m venv .venv
 # Windows: .venv\\Scripts\\activate
 # Linux/macOS: source .venv/bin/activate
 python -m pip install -e '.[dev]'
 python -m song_builder.cli doctor
 python -m song_builder.cli build --brief examples/song_brief.json --output output/demo
-```
+~~~
 
-The build creates a multi-track MIDI arrangement, arrangement JSON, stereo 44.1 kHz WAV,
-production metadata and (when FFmpeg is installed) an MP3. The audio is an original CPU-
-synthesized preview, not a SoundFont/recorded-instrument production. See
-`docs/INSTRUMENTAL_RENDERING.md` for its quality boundaries.
+For a vocal score, install OpenUtau and a licensed voicebank, then export a project:
 
-Vocal and `both` jobs fail explicitly until real singing synthesis is available. No narration
-TTS is passed off as singing. No paid API or model download is required.
+~~~bash
+song-builder export-openutau --brief examples/vocal_brief.json --output output/vocal.ustx --singer-id "YOUR_SINGER_ID" --phonemizer "YOUR_PHONEMIZER"
+~~~
 
-## Rights
+Open the project in OpenUtau and render WAV from its GUI. The exporter does not claim that an
+unrendered project is a vocal track. See docs/OPENUTAU_SINGING_BRIDGE.md for setup, language
+constraints and licensing notes.
 
-Project code is MIT licensed. Any optional future SoundFonts, models, datasets, samples and
-third-party assets retain their own licenses. Verify rights before commercial use or publication.
+The built-in instrumental audio is an original CPU-synthesized preview, not a recording of real
+instruments or a SoundFont production. See docs/INSTRUMENTAL_RENDERING.md.
+
+No paid API or model download is required. Third-party voicebanks and models are not bundled;
+check their individual licenses and terms before commercial use.
