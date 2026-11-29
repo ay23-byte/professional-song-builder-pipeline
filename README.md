@@ -162,3 +162,15 @@ phonemizer. It does not inject unverified phoneme overrides into USTX. Confirm e
 against the selected voicebank, enter/review phonemes in OpenUtau, render a real WAV, and
 audition it. A complete lexicon report means every lyric entry has a user-supplied mapping;
 it does not prove that the voicebank can sing it correctly.
+
+
+## Local singing-engine and hardware compatibility report
+
+Run a best-effort, read-only compatibility inspection before choosing a model:
+
+~~~bash
+song-builder singing-engines
+song-builder singing-engines --brief examples/hindi_hinglish_vocal_brief.json
+~~~
+
+The report detects basic host facts and optional CUDA/DirectML package availability without installing packages or downloading model weights. It distinguishes detected hardware from verified model execution. Intel Iris Xe is reported as unknown rather than guessed, and every candidate remains not production-ready until a real vocal is rendered and auditioned. See [the singing engine evaluation](docs/SINGING_ENGINE_EVALUATION.md) for the evidence and limits.
