@@ -1,44 +1,62 @@
 # Singing engine evaluation and hardware fit
 
-This repository must not report a singing engine as integrated merely because its Python
-package imports or it can write a non-silent WAV. An engine is production-ready only after
-it accepts this project's score and lyrics, renders actual sung vocals, passes WAV checks,
-and a human auditions the result for pronunciation, melody, timing, and artifacts.
+The report separates published capabilities, detected local hardware, installed dependencies,
+actual rendering, and human listening review.
 
-## Current candidate matrix
+## Run the compatibility report
 
-| Candidate | Lyrics/score input | Published language scope | Hardware / integration fit | Decision |
-|---|---|---|---|---|
-| OpenUtau + DiffSinger | OpenUtau USTX score plus a compatible voicebank | Voicebank and phonemizer dependent | OpenUtau documents CPU rendering; current documented workflow is desktop GUI | Best local CPU candidate to investigate, but not automated or Hindi/Hinglish verified |
-| SoulX-Singer | Score/MIDI-conditioned synthesis after prompt/target metadata preparation | Mandarin, English, Cantonese | Official example defaults to CUDA; preprocessing and alignment required | Not a fit for Hindi/Hinglish or assumed Iris Xe execution |
-| VocalRender | Interleaved lyrics, pitches, note values, BPM, plus singing reference | Released checkpoints primarily target Mandarin | CUDA required by official demo; about 9.5 GB per checkpoint | Not a fit for current hardware/language target |
+~~~bash
+song-builder singing-engines
+song-builder singing-engines --brief examples/hindi_hinglish_vocal_brief.json
+~~~
 
-## What PR #12 adds
+The command performs best-effort local inspection only. It does not install packages, download
+model weights, access a cloud service, or change system settings. It reports OS, processor string,
+logical CPU count, total RAM when available, Python version, PyTorch/CUDA availability,
+nvidia-smi presence, and whether the torch_directml package is present.
 
-- `song-builder singing-engines` prints the evidence-based candidate matrix.
-- `song-builder singing-engines --brief examples/vocal_brief.json` evaluates the requested language tags.
-- The report clearly separates published model capabilities from actual installation, successful rendering, and listening verification.
-- The command intentionally reports no automatic singing engine as ready until a real backend is integrated and auditioned.
+Important detection limits:
 
-## Local DiffSinger path to verify next
+- A DirectML package being installed does not prove a compatible GPU is available.
+- CUDA availability does not prove that a model's VRAM requirement is met.
+- Intel Iris Xe is not reliably identified by this lightweight cross-platform probe; it is
+  reported as unknown rather than guessed from the CPU name.
+- Missing optional PyTorch means CUDA availability is unknown, not necessarily absent.
+- A host fit is a screening result, not a successful model execution.
 
-1. Install OpenUtau on Windows.
-2. Install a DiffSinger-compatible voicebank and its required vocoder/phonemizer from a source whose license permits your intended use.
-3. Open a project exported by `song-builder export-openutau`.
-4. Verify every lyric phoneme, especially Hindi/Hinglish words, and render a short vocal WAV from OpenUtau.
-5. Listen for intelligibility, pitch tracking, timing, consonants, and artifacts.
-6. Only after that succeeds should a headless renderer integration be attempted. The official OpenUtau documentation describes desktop audio export; this project does not depend on an unverified third-party headless fork.
+## Candidate matrix
+
+| Candidate | Role / input | Published language evidence | Hardware and workflow assessment |
+|---|---|---|---|
+| OpenUtau + DiffSinger | Score-conditioned singing from a USTX project and compatible voicebank | Voicebank and phonemizer dependent | OpenUtau documents CPU rendering by default. Best local CPU path to test, but its documented workflow is desktop rendering. |
+| SoulX-Singer | Score/MIDI or melody-conditioned singing with prepared prompt audio and aligned metadata | Mandarin, English, Cantonese | Official example is CUDA-oriented; no verified Intel Iris Xe CPU path. |
+| VocalRender | Score-native lyrics/syllables, MIDI pitch/note values, tempo, and singing reference | Primarily Mandarin in released checkpoints | Full inference requires CUDA; checkpoints are about 9.5 GB each. |
+| YuE2 | Style/lyrics-to-complete-song generation | Language scope needs separate verification for this project's Hindi/Hinglish use | Current guide specifies a BF16-capable NVIDIA GPU with 24 GB VRAM and Python 3.12. It is not a drop-in vocal-stem renderer. |
+
+## Recommended route for CPU-first Windows
+
+1. Keep OpenUtau + DiffSinger as the first local candidate because OpenUtau documents CPU rendering.
+2. Install only a voicebank, phonemizer, and vocoder whose individual licenses permit the intended use.
+3. Export a short score from this project and render it in OpenUtau.
+4. Test English, Hindi Devanagari, and Hinglish separately. Do not infer Hindi support from a language label or a Latin-script phonemizer.
+5. Listen for lyric intelligibility, consonants, pitch accuracy, timing, artifacts, and whether the result is unmistakably singing.
+6. Only after a real vocal WAV passes review should a headless renderer adapter be implemented and marked tested.
+
+## Production-readiness gate
+
+An engine is not marked ready because it imports, creates a score, or produces non-silent audio.
+A candidate must accept the project's actual lyric and score representation, render a real sung
+performance to a valid WAV, pass format/duration/signal checks, be auditioned for pronunciation,
+melody, timing and artifacts, and pass the requested languages individually, including
+mixed-language transitions.
+
+The report currently marks every candidate as not automatically ready and says that no actual audio
+has been tested by this repository. No speech TTS or synthetic tone may be substituted for singing.
 
 ## References
 
 - [OpenUtau DiffSinger support](https://github.com/openutau/OpenUtau/wiki/DiffSinger-support)
-- [OpenUtau audio export](https://github.com/openutau/OpenUtau/wiki/Getting-Started)
-- [SoulX-Singer official repository](https://github.com/Soul-AILab/SoulX-Singer)
-- [VocalRender official repository](https://github.com/pymaster17/VocalRender)
-
-## Honest status
-
-This milestone is a capability and fail-fast layer, not a singing model. It does not
-generate vocals by itself, silently fall back to speech TTS, or mark an engine as
-working without an actual sung WAV and listening review. The external renderer adapter
-from PR #11 remains available for future verified backends.
+- [OpenVPI DiffSinger](https://github.com/openvpi/DiffSinger)
+- [SoulX-Singer](https://github.com/Soul-AILab/SoulX-Singer)
+- [VocalRender](https://github.com/pymaster17/VocalRender)
+- [YuE2 generation guide](https://github.com/multimodal-art-projection/YuE/blob/main/docs/generation.md)
