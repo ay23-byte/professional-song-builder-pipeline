@@ -399,3 +399,58 @@ def test_fluidsynth_sample_rate_mismatch_is_rejected(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="sample-rate mismatch"):
         _render_with_soundfont(midi, target, 44100)
     assert not target.exists()
+
+
+@pytest.mark.parametrize("mood", [
+    "uplifting", "emotional", "romantic", "dark", "energetic",
+    "calm", "epic", "hopeful", "nostalgic", "aggressive",
+])
+def test_melody_is_chord_targeted_and_reports_mood_contour(mood):
+    brief = SongBrief(title=f"Melody {mood}", mood=mood, duration_seconds=180)
+    arrangement = make_arrangement(brief)
+    assert arrangement["melody_design"]["engine"] == "phrase_aware_chord_targeted_v1"
+    assert arrangement["melody_design"]["four_bar_motif_contour"]
+    beats_per_bar = arrangement["quarter_beats_per_bar"]
+    for bar_index, chord in enumerate(arrangement["chords"]):
+        downbeat = next(
+            event for event in arrangement["melody"]
+            if event["beat"] == pytest.approx(bar_index * beats_per_bar)
+        )
+        chord_pitch_classes = {note % 12 for note in chord["notes"]}
+        assert downbeat["note"] % 12 in chord_pitch_classes
+        assert downbeat["harmonic_role"] == "chord_tone"
+
+
+def test_melody_reuses_four_bar_phrase_positions_and_marks_passing_tones():
+    arrangement = make_arrangement(SongBrief(title="Motif", duration_seconds=240))
+    melody = arrangement["melody"]
+    phrase_positions = [
+        event["motif_position"] for event in melody
+        if event["phrase_bar"] == 0
+    ]
+    assert phrase_positions
+    assert {event["harmonic_role"] for event in melody} == {
+        "chord_tone", "passing_tone",
+    }
+    assert all(event["duration_beats"] > 0 for event in melody)
+
+
+def test_chorus_melody_lifts_above_verse():
+    arrangement = make_arrangement(SongBrief(title="Chorus lift", duration_seconds=360))
+    beats_per_bar = arrangement["quarter_beats_per_bar"]
+    section_by_bar = {item["bar"]: item["name"] for item in arrangement["sections"]}
+    verse_notes = []
+    chorus_notes = []
+    for event in arrangement["melody"]:
+        section = section_by_bar[int(event["beat"] // beats_per_bar)]
+        if section == "verse":
+            verse_notes.append(event["note"])
+        elif section in {"chorus", "final_chorus"}:
+            chorus_notes.append(event["note"])
+    assert verse_notes and chorus_notes
+    assert sum(chorus_notes) / len(chorus_notes) > sum(verse_notes) / len(verse_notes)
+
+
+def test_melody_generation_is_deterministic():
+    brief = SongBrief(title="Repeatable", mood="hopeful", duration_seconds=180)
+    assert make_arrangement(brief)["melody"] == make_arrangement(brief)["melody"]
