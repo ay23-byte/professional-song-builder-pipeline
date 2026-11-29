@@ -78,9 +78,9 @@ def inspect_vocal_audio(path, expected_duration_seconds=None, silence_threshold_
         warnings.append("possible_digital_clipping")
     if dc_max > 0.02:
         warnings.append("significant_dc_offset")
-    if leading_silence > 0.5:
+    if leading_silence >= 0.5:
         warnings.append("long_leading_silence")
-    if trailing_silence > 0.5:
+    if trailing_silence >= 0.5:
         warnings.append("long_trailing_silence")
     if silent_window_ratio > 0.8:
         warnings.append("mostly_silent_windows")
