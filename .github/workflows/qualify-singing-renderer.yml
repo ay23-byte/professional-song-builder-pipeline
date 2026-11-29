@@ -1,6 +1,6 @@
 name: Qualify Singing Renderer
 
-run-name: "Qualify singing renderer (\${{ inputs.language_profile }})"
+run-name: "Qualify singing renderer (${{ inputs.language_profile }})"
 
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: qualify-singing-renderer-\${{ github.ref }}
+  group: qualify-singing-renderer-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 65
     env:
-      SONG_BUILDER_SINGING_RENDERER: \${{ secrets.SONG_BUILDER_SINGING_RENDERER }}
+      SONG_BUILDER_SINGING_RENDERER: ${{ secrets.SONG_BUILDER_SINGING_RENDERER }}
       PYTHONUNBUFFERED: "1"
     steps:
       - name: Check out repository
@@ -51,7 +51,7 @@ jobs:
 
       - name: Validate renderer configuration and prepare short fixture
         env:
-          LANGUAGE_PROFILE: \${{ inputs.language_profile }}
+          LANGUAGE_PROFILE: ${{ inputs.language_profile }}
         run: |
           set -euo pipefail
           if [[ -z "$SONG_BUILDER_SINGING_RENDERER" ]]; then
@@ -83,7 +83,7 @@ jobs:
 
       - name: Render a real vocal through the configured backend
         env:
-          RENDERER_TIMEOUT: \${{ inputs.renderer_timeout }}
+          RENDERER_TIMEOUT: ${{ inputs.renderer_timeout }}
         shell: bash
         run: |
           set -euo pipefail
@@ -128,7 +128,7 @@ jobs:
       - name: Write qualification summary
         if: always()
         env:
-          LANGUAGE_PROFILE: \${{ inputs.language_profile }}
+          LANGUAGE_PROFILE: ${{ inputs.language_profile }}
         run: |
           {
             echo "## Singing renderer qualification"
