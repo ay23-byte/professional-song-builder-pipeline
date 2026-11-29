@@ -1,7 +1,5 @@
 """Bounded retries for transient free-tier AI provider outages."""
 
-from __future__ import annotations
-
 import time
 import urllib.error
 import urllib.request
@@ -51,4 +49,4 @@ def open_url_with_retry(
                     f"could not reach {provider} {operation} API after {attempts} attempts: {reason}"
                 ) from None
         time.sleep(min(2 ** (attempt + 1), 8))
-    raise RuntimeError(f"{provider} {operation} API failed after {attempts} attempts")
+    raise RuntimeError(f"{provider} {operation} API failed after {attempts} attempts)
