@@ -11,8 +11,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from .brief import GENRES, MOODS, SongBrief
 from .api_resilience import is_transient_provider_error, open_url_with_retry
+from .brief import GENRES, MOODS, SongBrief
 from .lyrics_generation import load_research_context
 from .music_research import DEFAULT_MODELS
 
