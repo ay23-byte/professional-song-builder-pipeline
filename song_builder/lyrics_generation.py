@@ -70,7 +70,7 @@ def _extract_json(content: str) -> dict:
     except json.JSONDecodeError as error:
         raise RuntimeError(f"local model returned invalid JSON: {error}") from error
     if not isinstance(result, dict):
-        raise RuntimeError("local model response must be a JSON object")
+        raise TypeError("local model response must be a JSON object")
     return result
 
 
@@ -182,7 +182,7 @@ def generate_lyrics(
     except (KeyError, TypeError) as error:
         raise RuntimeError("local model response is missing message.content") from error
     if not isinstance(content, str):
-        raise RuntimeError("local model message.content must be text")
+        raise TypeError("local model message.content must be text")
     result = validate_generated_lyrics(_extract_json(content), brief)
     result.update({
         "model": selected_model,
