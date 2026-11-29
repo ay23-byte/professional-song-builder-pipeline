@@ -1,0 +1,207 @@
+name: Create Original Song
+
+run-name: "Create ${{ inputs.title }} (${{ inputs.song_type }})"
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: Song title or working title
+        required: true
+        default: "Nayi Udaan"
+        type: string
+      theme:
+        description: Story, emotion, or message for the song
+        required: true
+        default: "A fresh start after difficult times"
+        type: string
+      song_type:
+        description: Choose the deliverable
+        required: true
+        default: vocal
+        type: choice
+        options: [vocal, instrumental, both]
+      languages:
+        description: Comma-separated tags (Hindi=hi, English=en, Hinglish=hi-Latn)
+        required: true
+        default: "hi,en,hi-Latn"
+        type: string
+      genre:
+        description: Starting genre suggestion (AI Music Director may change it)
+        required: true
+        default: indian-fusion
+        type: choice
+        options: [pop, rock, hip-hop, rap, edm, cinematic, lofi, ambient, indian-fusion, classical, folk, r-and-b]
+      mood:
+        description: Starting mood suggestion (AI Music Director may change it)
+        required: true
+        default: hopeful
+        type: choice
+        options: [uplifting, emotional, romantic, dark, energetic, calm, epic, hopeful, nostalgic, aggressive]
+      duration_seconds:
+        description: Target duration in seconds (60-600)
+        required: true
+        default: "180"
+        type: string
+      provider:
+        description: Gemini or Groq (auto prefers Gemini when its key exists)
+        required: true
+        default: auto
+        type: choice
+        options: [auto, gemini, groq]
+      model:
+        description: Optional model override; leave blank for pipeline default
+        required: false
+        type: string
+      chart_country:
+        description: Country chart used for trend research
+        required: true
+        default: in
+        type: choice
+        options: [in, us, gb, ca, au, jp, kr, de, fr, br, mx]
+      chart_limit:
+        description: Number of chart entries to research (1-100)
+        required: true
+        default: "25"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: create-song-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  create-song:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install audio utilities
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg
+
+      - name: Install Song Builder
+        run: python -m pip install .
+
+      - name: Validate credentials and create song brief
+        env:
+          SONG_TITLE: ${{ inputs.title }}
+          SONG_THEME: ${{ inputs.theme }}
+          SONG_TYPE: ${{ inputs.song_type }}
+          SONG_LANGUAGES: ${{ inputs.languages }}
+          SONG_GENRE: ${{ inputs.genre }}
+          SONG_MOOD: ${{ inputs.mood }}
+          SONG_DURATION: ${{ inputs.duration_seconds }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          if not (os.getenv("GEMINI_API_KEY") or os.getenv("GROQ_API_KEY")):
+              raise SystemExit(
+                  "Add GEMINI_API_KEY or GROQ_API_KEY under "
+                  "Repository Settings > Secrets and variables > Actions."
+              )
+
+          song_type = os.environ["SONG_TYPE"]
+          languages = [item.strip() for item in os.environ["SONG_LANGUAGES"].split(",") if item.strip()]
+          if not languages:
+              raise SystemExit("Provide at least one language tag.")
+          try:
+              duration = int(os.environ["SONG_DURATION"])
+          except ValueError:
+              raise SystemExit("duration_seconds must be an integer from 60 to 600.")
+          if not 60 <= duration <= 600:
+              raise SystemExit("duration_seconds must be from 60 to 600.")
+
+          brief = {
+              "title": os.environ["SONG_TITLE"].strip(),
+              "theme": os.environ["SONG_THEME"].strip(),
+              "genre": os.environ["SONG_GENRE"],
+              "mood": os.environ["SONG_MOOD"],
+              "language": "multilingual" if len(languages) > 1 else languages[0],
+              "languages": languages,
+              "code_switching": len(languages) > 1,
+              "bpm": 96,
+              "duration_seconds": duration,
+              "key": "C",
+              "song_type": song_type,
+              "lyrics_mode": "instrumental" if song_type == "instrumental" else "generate",
+              "lyrics": "",
+              "vocal_style": "natural",
+              "time_signature": "4/4",
+              "lyric_alignment": "word",
+          }
+          if not brief["title"] or not brief["theme"]:
+              raise SystemExit("Title and theme must not be empty.")
+          Path("output").mkdir(exist_ok=True)
+          Path("output/song_brief.json").write_text(
+              json.dumps(brief, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          print("Validated song brief. API keys are present; values are not printed.")
+          PY
+
+      - name: Research, direct, write, compose and prepare/render
+        env:
+          SONG_PROVIDER: ${{ inputs.provider }}
+          SONG_MODEL: ${{ inputs.model }}
+          CHART_COUNTRY: ${{ inputs.chart_country }}
+          CHART_LIMIT: ${{ inputs.chart_limit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(
+            create-song
+            --brief output/song_brief.json
+            --output output/song
+            --provider "$SONG_PROVIDER"
+            --country "$CHART_COUNTRY"
+            --chart-limit "$CHART_LIMIT"
+            --timeout 120
+          )
+          if [[ -n "$SONG_MODEL" ]]; then
+            args+=(--model "$SONG_MODEL")
+          fi
+          song-builder "${args[@]}" | tee output/create-song-result.json
+
+      - name: Write GitHub Actions run summary
+        if: always()
+        run: |
+          {
+            echo "## Song Builder run"
+            echo
+            echo "- Song: **${{ inputs.title }}**"
+            echo "- Type: **${{ inputs.song_type }}**"
+            echo "- Languages: ` ${{ inputs.languages }} `"
+            echo "- Provider selection: **${{ inputs.provider }}**"
+            echo
+            echo "Download the `song-builder-output` artifact below this run for generated files."
+            echo
+            echo "For vocal/both requests, check `workflow_report.json`: a score or arrangement is not a sung vocal. This workflow will never substitute speech TTS or placeholder audio for singing."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload all generated files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: song-builder-output
+          path: output/
+          if-no-files-found: warn
+          retention-days: 14
