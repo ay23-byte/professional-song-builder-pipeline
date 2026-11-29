@@ -11,7 +11,6 @@ import wave
 from dataclasses import asdict
 from pathlib import Path
 
-
 REQUIRED_PLACEHOLDERS = {"manifest", "output"}
 
 
