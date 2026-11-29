@@ -215,6 +215,39 @@ jobs:
             --max-wait-seconds 2700 \
             --poll-seconds 30
 
+      - name: Validate generated vocal audio
+        if: ${{ inputs.song_type == 'vocal' || inputs.song_type == 'both' }}
+        env:
+          SONG_DURATION: ${{ inputs.duration_seconds }}
+        run: |
+          set -euo pipefail
+          audio="output/song/heartmula_song.mp3"
+          test -s "$audio" || { echo "::error::HeartMuLa MP3 is missing or empty."; exit 1; }
+          bytes="$(stat -c '%s' "$audio")"
+          test "$bytes" -ge 10000 || { echo "::error::HeartMuLa MP3 is too small ($bytes bytes)."; exit 1; }
+          duration="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$audio")"
+          python - "$duration" "$SONG_DURATION" <<'PY'
+          import sys
+          actual = float(sys.argv[1])
+          requested = int(sys.argv[2])
+          if actual <= 0:
+              raise SystemExit("Decoded audio has no positive duration.")
+          if actual < min(30.0, requested * 0.5):
+              raise SystemExit(
+                  f"Audio is unexpectedly short: {actual:.1f}s for a {requested}s request."
+              )
+          print(f"Audio validation passed: {actual:.1f}s, requested {requested}s.")
+          PY
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("output/song/heartmula_render_report.json")
+          report = json.loads(path.read_text(encoding="utf-8"))
+          report["container_audio_validation"] = "passed"
+          report["audio_duration_seconds"] = float("$duration")
+          path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          PY
+
       - name: Write GitHub Actions run summary
         if: always()
         env:
