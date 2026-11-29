@@ -18,7 +18,7 @@ def load_singer_registry(path: str | Path) -> dict:
     if registry["schema_version"] != 1:
         raise ValueError("unsupported singer registry schema_version; expected 1")
     if not isinstance(registry["profiles"], list):
-        raise ValueError("singer registry profiles must be a list")
+        raise TypeError("singer registry profiles must be a list")
     seen = set()
     for profile in registry["profiles"]:
         _validate_profile(profile)
@@ -40,7 +40,7 @@ def _validate_profile(profile: dict) -> None:
     if profile["engine"] not in {"openutau-diffsinger", "external"}:
         raise ValueError("singer profile engine must be openutau-diffsinger or external")
     if not isinstance(profile["license_url"], str):
-        raise ValueError("singer profile license_url must be text (empty if not available)")
+        raise TypeError("singer profile license_url must be text (empty if not available)")
     if not isinstance(profile["tracks"], list) or not profile["tracks"]:
         raise ValueError("singer profile must define at least one language track")
     languages = set()
