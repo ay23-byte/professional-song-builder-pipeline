@@ -56,6 +56,12 @@ already be available to the GitHub runner. Do not put API keys or other credenti
 inside the command string; use separate Actions secrets and a renderer that reads
 them from environment variables. Never use a speech TTS engine as a singing backend.
 
+The standard `ubuntu-latest` runner does not provide a dedicated NVIDIA GPU. GitHub's
+published standard-runner specifications differ by repository visibility and plan;
+GPU-powered larger runners are a separate, paid/eligible feature. The zero-paid
+workflow therefore cannot assume CUDA or GPU inference. A CPU-capable renderer still
+has to pass an actual GitHub Actions render test before it can be recommended.
+
 ## Important singing limitation
 
 This workflow runs on a clean GitHub-hosted Ubuntu runner. It does not have
