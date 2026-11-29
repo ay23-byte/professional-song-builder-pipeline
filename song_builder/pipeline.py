@@ -6,8 +6,8 @@ from pathlib import Path
 
 from .audio import render_instrumental_wav
 from .composition import make_arrangement, save_arrangement, write_midi
-from .mastering import master_wav
 from .lyric_alignment import align_lyrics_to_melody
+from .mastering import master_wav
 from .mixing import assemble_vocal_mix, preserve_vocal_stem
 from .singing_backend import render_with_external_backend
 from .vocal_audio_qa import inspect_vocal_audio
