@@ -1,7 +1,7 @@
 """CPU instrumental renderer with layered synthesized parts and a conservative master stage.
 
-This is an original electronic/synthesized render, not a SoundFont or recorded-instrument
-substitute. A licensed SoundFont/FluidSynth adapter can be added independently later.
+A user-supplied licensed SoundFont can be rendered through FluidSynth when configured;
+otherwise the deterministic CPU synthesizer produces a clearly labelled preview.
 """
 import math
 import os
