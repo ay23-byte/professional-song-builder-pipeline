@@ -65,8 +65,15 @@ def fetch_chart(country: str = "in", limit: int = 25, timeout: int = 30) -> list
 
 def _analysis_prompt(brief: SongBrief, tracks: list[dict], reference_notes: str = "") -> str:
     evidence = json.dumps(tracks, ensure_ascii=False, indent=2)
+    chart_context = (
+        "A current public chart snapshot was retrieved. Analyze only the supplied metadata."
+        if tracks else
+        "The public chart endpoint was unavailable. Do not invent current trends or pretend a chart was analyzed. "
+        "Give brief-led creative recommendations only and clearly state that current trend evidence is unavailable."
+    )
     return f"""You are a music-market research analyst and original-song creative director.
-Analyze this current public chart snapshot to inform a NEW original song.
+{chart_context}
+Analyze the available evidence to inform a NEW original song.
 SONG BRIEF:
 {json.dumps({
     "title": brief.title, "theme": brief.theme, "genre": brief.genre,
@@ -178,7 +185,15 @@ def analyze_music_trends(
         raise ValueError("Set GEMINI_API_KEY or GROQ_API_KEY, or select provider=gemini/groq")
     if timeout < 1:
         raise ValueError("timeout must be positive")
-    tracks = fetch_chart(country, limit, min(timeout, 30))
+    chart_error = None
+    try:
+        tracks = fetch_chart(country, limit, min(timeout, 30))
+    except RuntimeError as error:
+        # Chart providers are optional research inputs, not a hard dependency for
+        # creating an original song. Preserve the failure transparently and let
+        # the AI continue from the user's brief without claiming trend evidence.
+        tracks = []
+        chart_error = str(error)
     selected_model = model or DEFAULT_MODELS[provider]
     analysis = _parse_analysis(_request_analysis(
         provider, selected_model, _analysis_prompt(brief, tracks, reference_notes), timeout
@@ -186,7 +201,9 @@ def analyze_music_trends(
     report = {
         "schema_version": 1,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "source": "Apple Music public RSS chart",
+        "source": "Apple Music public RSS chart" if tracks else None,
+        "chart_status": "available" if tracks else "unavailable_fallback",
+        "chart_error": chart_error,
         "country": country.lower(),
         "chart_limit": limit,
         "tracks": tracks,
