@@ -106,6 +106,36 @@ def run(command: list[str], *, check: bool = True) -> str:
     return output
 
 
+def validate_kaggle_credentials(username: str) -> None:
+    """Fail before kernel creation unless Kaggle accepts the configured credentials."""
+    api_token = os.getenv("KAGGLE_API_TOKEN", "").strip()
+    legacy_key = os.getenv("KAGGLE_KEY", "").strip()
+    if not username:
+        raise RuntimeError(
+            "KAGGLE_USERNAME is required to construct the private kernel ID "
+            "(username/song-builder-<run-id>). Keep this secret configured even "
+            "when authenticating with KAGGLE_API_TOKEN."
+        )
+    if not api_token and not legacy_key:
+        raise RuntimeError(
+            "Kaggle credentials are missing. Configure KAGGLE_API_TOKEN "
+            "(recommended) or both KAGGLE_USERNAME and KAGGLE_KEY in "
+            "Repository Settings > Secrets and variables > Actions."
+        )
+    try:
+        # This authenticated read-only request proves the CLI can access the
+        # account before we attempt to create or run a GPU kernel.
+        run(["kaggle", "kernels", "list", "--mine", "--page-size", "1"])
+    except RuntimeError:
+        raise RuntimeError(
+            "Kaggle authentication preflight failed. Create a fresh API token "
+            "at https://www.kaggle.com/settings/api and save it as the "
+            "KAGGLE_API_TOKEN Actions secret. Confirm KAGGLE_USERNAME is the "
+            "matching Kaggle account username. The token value is never printed."
+        ) from None
+    print("Kaggle authentication preflight passed; account access confirmed.", flush=True)
+
+
 def make_tags(brief: dict) -> str:
     parts = [
         str(brief.get("genre") or "pop"),
@@ -155,11 +185,10 @@ def main() -> int:
     args = parser.parse_args()
 
     username = os.getenv("KAGGLE_USERNAME", "").strip()
-    if not username or not os.getenv("KAGGLE_KEY"):
-        raise SystemExit(
-            "Kaggle GPU rendering requires repository Actions secrets "
-            "KAGGLE_USERNAME and KAGGLE_KEY. No local or CPU singing fallback is used."
-        )
+    try:
+        validate_kaggle_credentials(username)
+    except RuntimeError as exc:
+        raise SystemExit(str(exc)) from None
     if not 30 <= args.duration_seconds <= 600:
         raise SystemExit("duration-seconds must be between 30 and 600.")
 
