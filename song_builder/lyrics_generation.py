@@ -109,15 +109,16 @@ def validate_generated_lyrics(payload: dict, brief: SongBrief) -> dict:
     )
     if not analysis["entries"]:
         raise ValueError("generated lyrics contain no usable lyric entries")
-    allowed = {tag.lower() for tag in brief.effective_languages}
+    canonical_languages = {tag.lower(): tag for tag in brief.effective_languages}
+    allowed = set(canonical_languages)
     used = {entry["language"].lower() for entry in analysis["entries"]}
+    if not brief.code_switching and len(used) > 1:
+        raise ValueError("generated lyrics switched languages although code_switching is false")
     unexpected = used - allowed
     if unexpected:
         raise ValueError(
             "generated lyrics use unrequested language tags: " + ", ".join(sorted(unexpected))
         )
-    if not brief.code_switching and len(used) > 1:
-        raise ValueError("generated lyrics switched languages although code_switching is false")
 
     language_plan = payload["language_plan"]
     if not isinstance(language_plan, list) or not all(isinstance(item, str) for item in language_plan):
@@ -126,7 +127,7 @@ def validate_generated_lyrics(payload: dict, brief: SongBrief) -> dict:
         "title": title.strip(),
         "lyrics": lyrics_text,
         "sections": sections,
-        "language_plan": sorted(used),
+        "language_plan": sorted(canonical_languages[tag] for tag in used),
         "lyric_analysis": analysis,
         "validation": "structure_and_language_validated",
         "singing_or_pronunciation_verified": False,
