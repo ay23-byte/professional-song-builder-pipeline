@@ -39,12 +39,31 @@ whatever arrangement/audio/package files were successfully generated. FFmpeg
 is installed on the GitHub-hosted runner so supported mastering and MP3 export
 steps can run.
 
+## Optional real singing renderer hook
+
+The workflow also reads the optional Actions secret `SONG_BUILDER_SINGING_RENDERER`.
+If it is set, its command template is passed to the existing external singing
+renderer adapter. The command must be executable on the Ubuntu runner and must
+include both `{manifest}` and `{output}` placeholders. Optional placeholders are
+`{midi}`, `{lyrics}`, and `{arrangement}`. The adapter invokes the command without
+a shell, enforces the configured timeout, and rejects missing, silent, malformed,
+or non-PCM16 WAV output. It still cannot prove that the WAV contains singing;
+listening review remains necessary.
+
+This secret is an integration hook, **not a bundled singing engine**. A compatible
+renderer program, its dependencies, model weights, and a voice/language model must
+already be available to the GitHub runner. Do not put API keys or other credentials
+inside the command string; use separate Actions secrets and a renderer that reads
+them from environment variables. Never use a speech TTS engine as a singing backend.
+
 ## Important singing limitation
 
 This workflow runs on a clean GitHub-hosted Ubuntu runner. It does not have
 access to voicebanks or applications installed on your personal computer.
 There is currently no bundled, verified, unattended Hindi/English/Hinglish
-singing renderer in this repository. Therefore:
+singing renderer in this repository. The optional renderer secret only enables a
+compatible renderer if you supply one; it does not create or install that engine.
+Therefore:
 
 - **Instrumental:** produces a synthesized instrumental preview/package.
 - **Vocal or both:** produces AI lyrics, arrangement, MIDI, alignment and
