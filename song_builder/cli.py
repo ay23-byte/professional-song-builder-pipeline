@@ -25,7 +25,7 @@ def main():
     sub.add_parser("doctor")
     validate = sub.add_parser("validate")
     validate.add_argument("--brief", required=True)
-    lyrics = sub.add_parser("generate-lyrics", help="generate original lyrics with a local Ollama model")
+    lyrics = sub.add_parser("generate-lyrics", help="generate original lyrics with local Ollama, Gemini, or Groq")
     lyrics.add_argument("--brief", required=True)
     lyrics.add_argument("--output", required=True, help="lyrics text output path")
     lyrics.add_argument("--model", help="local Ollama model (default: qwen2.5:3b)")
