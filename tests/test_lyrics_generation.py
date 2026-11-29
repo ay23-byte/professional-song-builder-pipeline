@@ -71,9 +71,10 @@ def test_rejects_language_switch_when_disabled():
         {"name": "Verse 1", "lyrics": "{hi}दिल में तेरा नाम"},
         {"name": "Chorus", "lyrics": "{hi}तू ही मेरा"},
         {"name": "Verse 2", "lyrics": "{hi}रातों का पैगाम"},
-        {"name": "Chorus", "lyrics": "{hi}तू ही मेरा"},
+        {"name": "Chorus", "lyrics": "{en}you are my light"},
     ]
-    validate_generated_lyrics(payload, brief)
+    with pytest.raises(ValueError, match="switched languages"):
+        validate_generated_lyrics(payload, brief)
 
 
 def test_generate_lyrics_uses_local_endpoint_and_writes_report(monkeypatch, tmp_path):
