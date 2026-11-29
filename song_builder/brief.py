@@ -10,7 +10,9 @@ GENRES = {"pop", "rock", "hip-hop", "rap", "edm", "cinematic", "lofi", "ambient"
 MOODS = {"uplifting", "emotional", "romantic", "dark", "energetic", "calm", "epic", "hopeful", "nostalgic", "aggressive"}
 SONG_TYPES = {"vocal", "instrumental", "both"}
 LYRICS_MODES = {"provided", "generate", "instrumental"}
+LYRIC_ALIGNMENTS = {"word", "note"}
 LANGUAGE_TAG = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
+
 
 @dataclass(frozen=True)
 class SongBrief:
@@ -29,6 +31,7 @@ class SongBrief:
     lyrics_mode: str = "provided"
     vocal_style: str = "natural"
     time_signature: str = "4/4"
+    lyric_alignment: str = "word"
 
     @classmethod
     def from_dict(cls, data):
@@ -61,6 +64,8 @@ class SongBrief:
             raise ValueError(f"song_type must be one of: {sorted(SONG_TYPES)}")
         if self.lyrics_mode not in LYRICS_MODES:
             raise ValueError(f"lyrics_mode must be one of: {sorted(LYRICS_MODES)}")
+        if self.lyric_alignment not in LYRIC_ALIGNMENTS:
+            raise ValueError(f"lyric_alignment must be one of: {sorted(LYRIC_ALIGNMENTS)}")
         if not isinstance(self.bpm, int) or isinstance(self.bpm, bool) or not 50 <= self.bpm <= 200:
             raise ValueError("bpm must be an integer between 50 and 200")
         if not isinstance(self.duration_seconds, int) or isinstance(self.duration_seconds, bool):
