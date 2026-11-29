@@ -78,7 +78,7 @@ current documented inference flow needs prepared reference audio and aligned met
 and does not yet map directly from this project's lyrics-plus-MIDI brief. Hindi/Hinglish
 support and CPU feasibility are not assumed.
 
-## Genre-aware arrangement foundation
+## Singing engine compatibility check\n\nBefore choosing a vocal model, inspect the published capability and hardware-fit report:\n\n~~~bash\nsong-builder singing-engines\nsong-builder singing-engines --brief examples/vocal_brief.json\n~~~\n\nThe report distinguishes model claims from actual installed/rendered/auditioned status. Current candidates do not provide a verified automatic Hindi/Hinglish singing path on Intel Iris Xe. OpenUtau + DiffSinger is the most plausible local CPU route to test with a compatible voicebank, but rendering remains a desktop step until a real headless renderer passes audio tests. See [the singing engine evaluation](docs/SINGING_ENGINE_EVALUATION.md).\n\n## Genre-aware arrangement foundation
 
 The deterministic arrangement engine now selects a distinct bass/drum groove profile for pop, rock,
 hip-hop, rap, EDM, cinematic, lo-fi, ambient, Indian fusion, classical, folk, and R&B. Patterns are
