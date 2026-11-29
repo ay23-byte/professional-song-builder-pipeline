@@ -215,17 +215,16 @@ jobs:
           SONG_PROVIDER: ${{ inputs.provider }}
         run: |
           {
-            echo "## Song Builder run"
-            echo
-            echo "- Song: **$SONG_TITLE**"
-            echo "- Type: **$SONG_TYPE**"
-            echo "- Languages: `$SONG_LANGUAGES`"
-            echo "- Provider selection: **$SONG_PROVIDER**"
-            echo "- Singing engine: **HeartMuLa 3B on Kaggle GPU** (vocal/both only)"
-            echo
-            echo "Download the `song-builder-output` artifact below this run for generated files."
-            echo
-            echo "For vocal/both requests, download `heartmula_song.mp3` and listen to the actual generated track. `heartmula_render_report.json` records the engine and GPU; singing content and pronunciation are not marked verified until listening review."
+            printf '%s\n' '## Song Builder run'
+            printf '%s\n' ''
+            printf '%s\n' "- Song: **$SONG_TITLE**"
+            printf '%s\n' "- Type: **$SONG_TYPE**"
+            printf '%s\n' "- Languages: $SONG_LANGUAGES"
+            printf '%s\n' "- Provider selection: **$SONG_PROVIDER**"
+            printf '%s\n' '- Requested singing engine: **HeartMuLa 3B on Kaggle GPU** (vocal/both only)'
+            printf '%s\n' ''
+            printf '%s\n' 'The artifact contains only files actually produced by completed steps. A failed earlier step does not imply a song was generated.'
+            printf '%s\n' 'For vocal/both requests, listen to heartmula_song.mp3 only if it is present; the render report does not certify singing quality or pronunciation.'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload all generated files
