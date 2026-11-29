@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""Dispatch a lyrics-conditioned HeartMuLa render to a free Kaggle GPU kernel.
+
+The remote kernel is private, receives only the generated lyrics/style tags, and
+returns the generated MP3 as a Kaggle kernel output. Credentials are read only
+from environment variables and are never embedded in the remote source.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+
+REMOTE_TEMPLATE = r'''from __future__ import annotations
+import base64
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+def run(args):
+    print("+", " ".join(args), flush=True)
+    subprocess.run(args, check=True)
+
+lyrics = base64.b64decode("__LYRICS_B64__").decode("utf-8")
+tags = base64.b64decode("__TAGS_B64__").decode("utf-8")
+duration_ms = int("__DURATION_MS__")
+Path("/kaggle/working").mkdir(parents=True, exist_ok=True)
+Path("/kaggle/working/lyrics.txt").write_text(lyrics, encoding="utf-8")
+Path("/kaggle/working/tags.txt").write_text(tags, encoding="utf-8")
+
+import torch
+if not torch.cuda.is_available():
+    raise RuntimeError("Kaggle did not allocate a CUDA GPU; refusing CPU fallback.")
+print("GPU:", torch.cuda.get_device_name(0), flush=True)
+print("CUDA:", torch.version.cuda, flush=True)
+
+run([sys.executable, "-m", "pip", "install", "--upgrade", "huggingface_hub"])
+run(["git", "clone", "--depth", "1", "https://github.com/HeartMuLa/heartlib.git", "/kaggle/working/heartlib"])
+run([sys.executable, "-m", "pip", "install", "-e", "/kaggle/working/heartlib"])
+
+# The 3B model and codec are Apache-2.0 releases. Download into the notebook's
+# working directory so Kaggle includes only the final audio/report as outputs.
+run(["hf", "download", "HeartMuLa/HeartMuLaGen", "--local-dir", "/kaggle/working/ckpt"])
+run(["hf", "download", "HeartMuLa/HeartMuLa-oss-3B-happy-new-year",
+     "--local-dir", "/kaggle/working/ckpt/HeartMuLa-oss-3B"])
+run(["hf", "download", "HeartMuLa/HeartCodec-oss-20260123",
+     "--local-dir", "/kaggle/working/ckpt/HeartCodec-oss"])
+
+run([
+    sys.executable, "/kaggle/working/heartlib/examples/run_music_generation.py",
+    "--model_path=/kaggle/working/ckpt",
+    "--version=3B",
+    "--lyrics=/kaggle/working/lyrics.txt",
+    "--tags=/kaggle/working/tags.txt",
+    "--save_path=/kaggle/working/heartmula_song.mp3",
+    "--max_audio_length_ms=" + str(duration_ms),
+    "--mula_device=cuda",
+    "--codec_device=cuda",
+    "--mula_dtype=fp16",
+    "--codec_dtype=fp32",
+    "--lazy_load=true",
+])
+
+audio = Path("/kaggle/working/heartmula_song.mp3")
+if not audio.is_file() or audio.stat().st_size < 10_000:
+    raise RuntimeError("HeartMuLa did not produce a non-trivial MP3 output.")
+report = {
+    "engine": "HeartMuLa-oss-3B-happy-new-year",
+    "model_license": "Apache-2.0",
+    "gpu": torch.cuda.get_device_name(0),
+    "requested_duration_ms": duration_ms,
+    "audio_file": audio.name,
+    "audio_bytes": audio.stat().st_size,
+    "lyrics_conditioned_generation": True,
+    "singing_content_verified": False,
+    "language_pronunciation_verified": False,
+    "note": "Lyrics-conditioned full-song generation. Human listening and language-specific pronunciation review remain required."
+}
+Path("/kaggle/working/heartmula_render_report.json").write_text(
+    json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+)
+print(json.dumps(report, ensure_ascii=False), flush=True)
+'''
+
+def run(command: list[str], *, check: bool = True) -> str:
+    result = subprocess.run(command, text=True, capture_output=True, check=False)
+    output = (result.stdout or "") + (result.stderr or "")
+    if check and result.returncode:
+        raise RuntimeError(
+            f"Command failed ({result.returncode}): {' '.join(command)}\n{output[-12000:]}"
+        )
+    return output
+
+
+def make_tags(brief: dict) -> str:
+    parts = [
+        str(brief.get("genre") or "pop"),
+        str(brief.get("mood") or "emotional"),
+        str(brief.get("vocal_style") or "expressive solo vocals"),
+        "full song",
+        "clear lead singing",
+        "professional studio production",
+    ]
+    instruments = brief.get("instruments")
+    if isinstance(instruments, list):
+        parts.extend(str(item) for item in instruments[:8])
+    return ",".join(part.strip().replace(",", " ") for part in parts if part.strip())
+
+
+def make_remote_script(lyrics: str, tags: str, duration_ms: int) -> str:
+    lyrics_b64 = base64.b64encode(lyrics.encode("utf-8")).decode("ascii")
+    tags_b64 = base64.b64encode(tags.encode("utf-8")).decode("ascii")
+    return (
+        REMOTE_TEMPLATE.replace("__LYRICS_B64__", lyrics_b64)
+        .replace("__TAGS_B64__", tags_b64)
+        .replace("__DURATION_MS__", str(duration_ms))
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--brief", required=True)
+    parser.add_argument("--lyrics", required=True)
+    parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--duration-seconds", type=int, required=True)
+    parser.add_argument("--max-wait-seconds", type=int, default=18000)
+    parser.add_argument("--poll-seconds", type=int, default=60)
+    args = parser.parse_args()
+
+    username = os.getenv("KAGGLE_USERNAME", "").strip()
+    if not username or not os.getenv("KAGGLE_KEY"):
+        raise SystemExit(
+            "Kaggle GPU rendering requires repository Actions secrets "
+            "KAGGLE_USERNAME and KAGGLE_KEY. No local or CPU singing fallback is used."
+        )
+    if not 30 <= args.duration_seconds <= 600:
+        raise SystemExit("duration-seconds must be between 30 and 600.")
+
+    brief = json.loads(Path(args.brief).read_text(encoding="utf-8"))
+    lyrics = Path(args.lyrics).read_text(encoding="utf-8").strip()
+    if len(lyrics) < 20:
+        raise SystemExit("Generated lyrics are empty or too short for a song render.")
+
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    slug = re.sub(r"[^a-z0-9-]+", "-", f"song-builder-{args.run_id}".lower()).strip("-")
+    kernel_id = f"{username}/{slug}"
+
+    with tempfile.TemporaryDirectory(prefix="heartmula-kaggle-") as temp:
+        work = Path(temp)
+        (work / "run_song.py").write_text(
+            make_remote_script(lyrics, make_tags(brief), args.duration_seconds * 1000),
+            encoding="utf-8",
+        )
+        metadata = {
+            "id": kernel_id,
+            "title": f"Song Builder HeartMuLa {args.run_id}",
+            "code_file": "run_song.py",
+            "language": "python",
+            "kernel_type": "script",
+            "is_private": True,
+            "enable_gpu": True,
+            "enable_internet": True,
+            "dataset_sources": [],
+            "competition_sources": [],
+            "kernel_sources": [],
+            "model_sources": [],
+        }
+        (work / "kernel-metadata.json").write_text(
+            json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
+        )
+
+        print(f"Submitting private Kaggle GPU kernel: {kernel_id}", flush=True)
+        pushed = run([
+            "kaggle", "kernels", "push", "-p", str(work),
+            "--accelerator", "NvidiaTeslaP100", "--timeout", str(args.max_wait_seconds),
+        ])
+        print(pushed[-6000:], flush=True)
+
+        deadline = time.monotonic() + args.max_wait_seconds
+        while time.monotonic() < deadline:
+            status = run(["kaggle", "kernels", "status", kernel_id], check=False)
+            print(status.strip()[-2000:], flush=True)
+            upper = status.upper()
+            if "COMPLETE" in upper or "SUCCESS" in upper:
+                break
+            if any(word in upper for word in ("ERROR", "FAILED", "CANCELLED")):
+                raise RuntimeError(f"Kaggle kernel did not complete successfully:\n{status}")
+            time.sleep(max(15, args.poll_seconds))
+        else:
+            raise TimeoutError(f"Kaggle GPU render exceeded {args.max_wait_seconds} seconds.")
+
+        remote_output = work / "remote-output"
+        remote_output.mkdir()
+        downloaded = run([
+            "kaggle", "kernels", "output", kernel_id, "-p", str(remote_output), "-o",
+        ])
+        print(downloaded[-4000:], flush=True)
+        audio_files = list(remote_output.rglob("heartmula_song.mp3"))
+        report_files = list(remote_output.rglob("heartmula_render_report.json"))
+        if not audio_files:
+            raise RuntimeError("Kaggle completed but did not return heartmula_song.mp3.")
+        target_audio = output_dir / "heartmula_song.mp3"
+        shutil.copy2(audio_files[0], target_audio)
+        report = json.loads(report_files[0].read_text(encoding="utf-8")) if report_files else {}
+        report.update({
+            "provider": "Kaggle free GPU notebook",
+            "kernel": kernel_id,
+            "audio_file": str(target_audio),
+            "audio_bytes": target_audio.stat().st_size,
+            "human_listening_review_required": True,
+        })
+        (output_dir / "heartmula_render_report.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+
+    workflow_report_path = output_dir.parent / "workflow_report.json"
+    if workflow_report_path.exists():
+        workflow_report = json.loads(workflow_report_path.read_text(encoding="utf-8"))
+        workflow_report.setdefault("stages", {})["full_song_generation"] = (
+            "lyrics_conditioned_audio_generated_content_review_required"
+        )
+        workflow_report.setdefault("files", {})["full_song_audio"] = str(target_audio)
+        workflow_report["files"]["heartmula_render_report"] = str(
+            output_dir / "heartmula_render_report.json"
+        )
+        workflow_report["workflow_status"] = "full_song_audio_generated_review_required"
+        workflow_report["singing_content_verified"] = False
+        workflow_report_path.write_text(
+            json.dumps(workflow_report, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    print(f"Generated full-song audio: {target_audio}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
