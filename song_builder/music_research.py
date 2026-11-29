@@ -180,6 +180,7 @@ def analyze_music_trends(
 ) -> dict:
     """Fetch a public chart, compare metadata with AI, and save an auditable report."""
     brief.validate()
+    auto_requested = provider == "auto"
     if provider == "auto":
         provider = "gemini" if os.getenv("GEMINI_API_KEY") else "groq" if os.getenv("GROQ_API_KEY") else ""
     if provider not in {"gemini", "groq"}:
@@ -195,7 +196,6 @@ def analyze_music_trends(
         # the AI continue from the user's brief without claiming trend evidence.
         tracks = []
         chart_error = str(error)
-    auto_requested = provider == "auto"
     selected_model = model or DEFAULT_MODELS[provider]
     prompt = _analysis_prompt(brief, tracks, reference_notes)
     try:
