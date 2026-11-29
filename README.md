@@ -394,3 +394,18 @@ The command stores the research snapshot and report beside the lyric output by d
 The report's artist and track listings are not copied into the lyric prompt; only aggregate,
 evidence-bounded findings and original creative direction are used. See
 [the integrated workflow guide](docs/RESEARCH_DRIVEN_SONGWRITING.md).
+
+
+## Qualify a real singing renderer in GitHub Actions
+
+After configuring the optional `SONG_BUILDER_SINGING_RENDERER` Actions secret, open
+**Actions → Qualify Singing Renderer → Run workflow**. Choose the English or Hindi/Hinglish
+60-second fixture. The workflow invokes the configured backend on the GitHub-hosted CPU runner,
+checks the returned WAV, preserves the vocal stem, and uploads a qualification artifact.
+
+This is an execution and audio-format gate, **not** an automatic singing-quality detector.
+A successful run does not prove that the WAV contains singing, correct pronunciation, or a
+musically acceptable performance. Each language profile still requires listening evaluation.
+The workflow does not install or bundle a singing model; the renderer and all required assets
+must already be available on the runner. See
+[GitHub Actions song creation](docs/GITHUB_ACTIONS_SONG_CREATION.md).
