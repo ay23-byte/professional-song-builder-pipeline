@@ -2,8 +2,16 @@ from __future__ import annotations
 
 import ast
 import base64
+import importlib.util
+from pathlib import Path
 
-from scripts.run_kaggle_heartmula import make_remote_script, make_tags
+_MODULE_PATH = Path(__file__).parents[1] / "scripts" / "run_kaggle_heartmula.py"
+_SPEC = importlib.util.spec_from_file_location("run_kaggle_heartmula", _MODULE_PATH)
+assert _SPEC is not None and _SPEC.loader is not None
+_MODULE = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(_MODULE)
+make_remote_script = _MODULE.make_remote_script
+make_tags = _MODULE.make_tags
 
 
 def test_make_tags_uses_directed_style_and_singing_tags() -> None:
