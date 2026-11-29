@@ -352,13 +352,14 @@ def _configure_fake_fluidsynth(monkeypatch, tmp_path, writer):
     def fake_run(command, **kwargs):
         assert command[0] == "/usr/bin/fluidsynth"
         assert kwargs["timeout"] == 600
-        writer(tmp_path / "render.wav")
+        generated = tmp_path / "generated.wav"
+        writer(generated)
         target_index = command.index("-F") + 1
-        (tmp_path / "render.wav").replace(command[target_index])
+        generated.replace(command[target_index])
         return type("Result", (), {"stderr": "FluidSynth test", "stdout": ""})()
 
     monkeypatch.setattr(audio.subprocess, "run", fake_run)
-    return midi, tmp_path / "render.wav"
+    return midi, tmp_path / "fluidsynth-output.wav"
 
 
 def test_fluidsynth_render_is_accepted_only_after_wav_validation(monkeypatch, tmp_path):
