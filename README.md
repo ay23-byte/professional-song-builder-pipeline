@@ -213,3 +213,14 @@ The command requires one PCM16 WAV per manifest language and a common sample rat
 time zero, pads shorter tracks, and applies peak-safety gain only. It cannot infer offsets or
 verify singing quality; listen to the combined vocal before using it with `song-builder build`.
 See [the detailed render handoff guide](docs/OPENUTAU_RENDER_BUNDLE.md).
+
+
+## Local OpenUtau + DiffSinger preflight
+
+After installing OpenUtau and a properly licensed compatible singer, inspect the local setup without changing files:
+
+~~~powershell
+song-builder openutau-preflight
+~~~
+
+Use --app-path and --singers-dir for portable/custom installations. This inventory is not a render test and intentionally never reports ready-to-render. Follow [the CPU-first local setup and render gate](docs/OPENUTAU_DIFFSINGER_LOCAL_SETUP.md) to create a short USTX, render it in OpenUtau, and audition the actual WAV. CPU rendering is the documented default; Intel Iris Xe acceleration is not assumed.
