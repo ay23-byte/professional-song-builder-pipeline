@@ -5,10 +5,10 @@ otherwise the deterministic CPU synthesizer produces a clearly labelled preview.
 """
 import math
 import os
+import pathlib
 import shutil
 import subprocess
 import wave
-import pathlib
 
 import numpy as np
 
