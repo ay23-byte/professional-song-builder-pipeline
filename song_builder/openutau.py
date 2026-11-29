@@ -2,7 +2,6 @@
 
 This module creates an editable singing score. It does not synthesize or claim to render vocals.
 """
-import re
 from pathlib import Path
 
 from ruamel.yaml import YAML
