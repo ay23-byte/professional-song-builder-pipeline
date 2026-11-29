@@ -255,12 +255,6 @@ def _remote_lyrics(brief: SongBrief, provider: str, model: str | None, timeout: 
             "max_tokens": 4096,
         }
         headers = {"Authorization": f"Bearer {key}"}
-    request = urllib.request.Request(
-        url,
-        data=json.dumps(request_body).encode("utf-8"),
-        headers={**headers, "Content-Type": "application/json", "User-Agent": "SongBuilder/0.1"},
-        method="POST",
-    )
     last_response_error = None
     result = None
     for response_attempt in range(2):
