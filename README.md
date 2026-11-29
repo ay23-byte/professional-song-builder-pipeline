@@ -4,7 +4,7 @@ An open-source, zero-paid-API-first pipeline for creating original songs and ins
 
 > Current status: full-length synthesized instrumental previews, editable MIDI arrangements,
 > song briefs, OpenUtau vocal-score export, and real-vocal WAV stem assembly are implemented.
-> Automatic singing WAV synthesis and commercial-grade mastering are not yet implemented.
+> Automatic singing WAV synthesis is not yet implemented. Optional two-pass FFmpeg loudness mastering is available when FFmpeg is installed; it is not a substitute for creative mastering or listening review.
 
 ## Quick start
 
@@ -47,6 +47,6 @@ Arrangements, MIDI time-signature metadata, audio duration, and OpenUtau vocal-s
 
 The built-in instrumental audio is an original CPU-synthesized preview, not a recording of real instruments or a SoundFont production. A licensed SoundFont can be used through FluidSynth; see [instrumental rendering](docs/INSTRUMENTAL_RENDERING.md).
 
-The vocal assembly stage is a peak-safe stem mix, not LUFS/true-peak certified commercial mastering. Professional release still requires listening review and a proper DAW mastering pass.
+The final master now uses optional two-pass FFmpeg EBU R128 loudness normalization (default target -14 LUFS integrated, -1 dBTP, 11 LU LRA). When FFmpeg is unavailable, the premaster is copied unchanged and metadata reports the bypass. This is technical loudness management, not a full creative mastering chain; professional release still requires listening review and a DAW pass. See [mastering](docs/MASTERING.md).
 
 No paid API or model download is required. Third-party voicebanks and models are not bundled; check their individual licenses and terms before commercial use.
