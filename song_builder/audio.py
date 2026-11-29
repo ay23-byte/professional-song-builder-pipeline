@@ -7,8 +7,8 @@ import math
 import os
 import shutil
 import subprocess
-import wave
 from pathlib import Path
+import wave
 
 import numpy as np
 
@@ -120,7 +120,7 @@ def render_instrumental_wav(arrangement, path, sample_rate=44100, midi_path=None
     bpm = arrangement["bpm"]
     beat_seconds = 60.0 / bpm
     duration = float(arrangement["duration_seconds"])
-    mono = np.zeros(int(math.ceil(duration * sample_rate)), dtype=np.float32)
+    mono = np.zeros(math.ceil(duration * sample_rate), dtype=np.float32)
     rng = np.random.default_rng(2026)
     tracks = arrangement["tracks"]
     for name in ("pad", "bass", "lead"):
