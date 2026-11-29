@@ -9,7 +9,7 @@ def test_prosody_reports_possible_english_stress_on_offbeat():
             "line": 1, "section": "Verse",
             "assignments": [{
                 "word": "together", "syllable": "to", "syllable_index": 0,
-                "language": "en", "beat": 0.5, "duration_beats": 0.75,
+                "language": "en", "is_stressed": True, "beat": 0.5, "duration_beats": 0.75,
                 "midi_note": 64,
             }],
         }],
@@ -19,13 +19,13 @@ def test_prosody_reports_possible_english_stress_on_offbeat():
     assert report["warnings"][0]["reason"] == "possible_stressed_syllable_on_weak_position"
 
 
-def test_prosody_does_not_infer_hindi_stress():
+def test_prosody_does_not_guess_stress_from_first_syllable():
     report = analyze_prosody({
         "lines": [{
             "line": 1, "section": "Chorus",
             "assignments": [{
-                "word": "दिल", "syllable": "दिल", "syllable_index": 0,
-                "language": "hi", "beat": 0.5, "duration_beats": 0.8,
+                "word": "together", "syllable": "to", "syllable_index": 0,
+                "language": "en", "beat": 0.5, "duration_beats": 0.8,
                 "midi_note": 60,
             }],
         }],
