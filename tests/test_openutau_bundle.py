@@ -31,7 +31,7 @@ def test_creates_complete_multilingual_openutau_handoff(tmp_path):
     bundle = tmp_path / "handoff"
     assert result["rendering_status"] == "prepared_not_rendered"
     assert result["track_count"] == 3
-    assert result["languages"] == ["hi", "en", "hi-Latn"]
+    assert result["languages"] == ["hi", "hi-Latn", "en"]
     assert set(result["files"]) == {
         "song.ustx", "arrangement.mid", "arrangement.json", "lyrics.txt",
         "render-manifest.json", "RENDER_CHECKLIST.md",
