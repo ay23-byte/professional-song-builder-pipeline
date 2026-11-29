@@ -9,7 +9,7 @@ from __future__ import annotations
 def _meter_quarter_beats(time_signature: str) -> float:
     try:
         numerator, denominator = (int(value) for value in time_signature.split("/"))
-        if numerator <= 0 or denominator <= 0:
+        if f"{numerator}/{denominator}" not in {"2/4", "3/4", "4/4", "6/8", "12/8"}:
             raise ValueError
         return numerator * 4.0 / denominator
     except (AttributeError, TypeError, ValueError) as exc:
