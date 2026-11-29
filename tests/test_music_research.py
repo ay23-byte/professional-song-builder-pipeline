@@ -90,3 +90,29 @@ def test_no_key_fails_without_local_model(brief, tmp_path, monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     with pytest.raises(ValueError, match="Set GEMINI_API_KEY"):
         analyze_music_trends(brief, tmp_path / "report.json")
+
+
+
+def test_analyze_falls_back_when_public_chart_times_out(brief, tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "not-real-test-key")
+    monkeypatch.setattr(
+        "song_builder.music_research.fetch_chart",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("Apple Music chart returned HTTP 504")),
+    )
+    captured = {}
+    def fake_analysis(provider, model, prompt, timeout):
+        captured["prompt"] = prompt
+        return json.dumps({
+            **_analysis(),
+            "trend_summary": "Current chart evidence unavailable; recommendations are brief-led.",
+            "confidence_limitations": ["No current chart snapshot was available."],
+        })
+    monkeypatch.setattr("song_builder.music_research._request_analysis", fake_analysis)
+    output = tmp_path / "fallback_report.json"
+    result = analyze_music_trends(brief, output)
+    saved = json.loads(output.read_text(encoding="utf-8"))
+    assert result["chart_status"] == "unavailable_fallback"
+    assert saved["tracks"] == []
+    assert saved["chart_error"] == "Apple Music chart returned HTTP 504"
+    assert "Do not invent current trends" in captured["prompt"]
+    assert saved["ready_for_songwriting"] is True
