@@ -1,8 +1,11 @@
 """End-to-end offline song package builder."""
-import json, shutil, subprocess
+import json
+import shutil
+import subprocess
 from pathlib import Path
-from .composition import make_arrangement, save_arrangement, write_midi
+
 from .audio import render_demo_wav
+from .composition import make_arrangement, save_arrangement, write_midi
 
 def build_song(brief,output):
     brief.validate(); out=Path(output); out.mkdir(parents=True,exist_ok=True)
