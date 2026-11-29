@@ -197,3 +197,19 @@ song-builder prepare-openutau --brief examples/hindi_hinglish_vocal_brief.json -
 ~~~
 
 This prepares assets only; it does not install voicebanks or render vocals. See [OpenUtau render bundle guide](docs/OPENUTAU_RENDER_BUNDLE.md).
+
+
+### Combine multilingual OpenUtau vocal exports
+
+After rendering each language track separately in OpenUtau, combine the WAVs into one aligned vocal stem:
+
+```bash
+song-builder mix-openutau-tracks --manifest output/openutau-session/render-manifest.json \
+  --track-wav hi=output/Hindi.wav --track-wav en=output/English.wav \
+  --track-wav hi-Latn=output/Hinglish.wav --output output/vocals-combined.wav
+```
+
+The command requires one PCM16 WAV per manifest language and a common sample rate. It aligns at
+time zero, pads shorter tracks, and applies peak-safety gain only. It cannot infer offsets or
+verify singing quality; listen to the combined vocal before using it with `song-builder build`.
+See [the detailed render handoff guide](docs/OPENUTAU_RENDER_BUNDLE.md).
