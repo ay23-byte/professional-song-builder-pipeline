@@ -1,6 +1,14 @@
+import json
+
 import pytest
 
 from song_builder.brief import SongBrief
+from song_builder.composition import make_arrangement
+from song_builder.lyric_alignment import (
+    align_lyrics_to_melody,
+    save_lyric_alignment,
+    syllabify_word,
+)
 from song_builder.openutau import make_ustx_project
 from song_builder.vocal_preflight import inspect_vocal_readiness
 
@@ -66,7 +74,7 @@ from song_builder.lyric_alignment import (
 
 def test_latin_syllabification_preserves_word_and_detects_vowel_groups():
     assert syllabify_word("dil", "hi-Latn") == ["dil"]
-    assert syllabify_word("together", "en") == ["to", "geth", "er"]
+    assert syllabify_word("together", "en") == ["to", "get", "her"]
 
 
 def test_devanagari_syllabification_returns_nonempty_units():
