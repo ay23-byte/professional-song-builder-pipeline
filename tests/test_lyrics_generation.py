@@ -152,7 +152,7 @@ def test_cloud_provider_generates_validated_lyrics(provider, key_name, response_
     assert "test-api-key" not in json.dumps(result)
     assert captured["url"].startswith("https://")
     if provider == "groq":
-        assert captured["body"]["model"] == "llama-3.3-70b-versatile"
+        assert captured["body"]["model"] == "openai/gpt-oss-20b"
     else:
         assert "generateContent" in captured["url"]
 
