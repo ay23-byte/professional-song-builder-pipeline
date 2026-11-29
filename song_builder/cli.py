@@ -9,6 +9,7 @@ from .openutau_bundle import prepare_openutau_bundle
 from .pipeline import build_song
 from .pronunciation import inspect_pronunciation_coverage
 from .singing_engines import singing_engine_report
+from .track_mixing import mix_openutau_language_tracks
 from .vocal_audio_qa import inspect_vocal_audio
 from .vocal_preflight import inspect_vocal_readiness
 
@@ -49,6 +50,11 @@ def main():
     bundle.add_argument("--language-singer", action="append", default=[], metavar="LANG=ID")
     bundle.add_argument("--language-phonemizer", action="append", default=[], metavar="LANG=NAME")
     bundle.add_argument("--lexicon", help="optional user-authored pronunciation lexicon JSON")
+    track_mix = sub.add_parser("mix-openutau-tracks")
+    track_mix.add_argument("--manifest", required=True, help="render-manifest.json from prepare-openutau")
+    track_mix.add_argument("--track-wav", action="append", required=True, metavar="LANG=PATH")
+    track_mix.add_argument("--output", required=True, help="combined PCM16 vocal WAV")
+    track_mix.add_argument("--ceiling-dbfs", type=float, default=-1.0)
     export = sub.add_parser("export-openutau")
     export.add_argument("--brief", required=True)
     export.add_argument("--output", required=True)
@@ -102,6 +108,15 @@ def main():
             parse_language_map(args.language_singer, "--language-singer"),
             parse_language_map(args.language_phonemizer, "--language-phonemizer"),
             args.lexicon,
+        ), indent=2, ensure_ascii=False))
+    elif args.command == "mix-openutau-tracks":
+        print(json.dumps(mix_openutau_language_tracks(
+            args.manifest,
+            [(language, path) for language, path in parse_language_map(
+                args.track_wav, "--track-wav"
+            ).items()],
+            args.output,
+            args.ceiling_dbfs,
         ), indent=2, ensure_ascii=False))
     elif args.command == "export-openutau":
         print(json.dumps(export_ustx(
