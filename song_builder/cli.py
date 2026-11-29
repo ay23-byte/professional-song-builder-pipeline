@@ -112,7 +112,7 @@ def main():
     )
     create.add_argument("--brief", required=True)
     create.add_argument("--output", required=True)
-    create.add_argument("--provider", choices=["auto", "gemini", "groq", "local"], default="auto")
+    create.add_argument("--provider", choices=["auto", "gemini", "groq"], default="auto")
     create.add_argument("--model", help="optional model override")
     create.add_argument("--country", default="in")
     create.add_argument("--chart-limit", type=int, default=25)
