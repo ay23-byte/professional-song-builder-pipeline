@@ -64,7 +64,7 @@ def _inspect_rendered_wav(path, expected_sample_rate=44100):
     }
 
 
-def render_with_external_backend(command, brief, arrangement, midi_path, lyrics_path,
+def render_with_external_backend(command, brief, arrangement_path, midi_path, lyrics_path,
                                  output_path, manifest_path, timeout_seconds=3600):
     """Run a configured renderer using a JSON manifest and validate its real WAV output.
 
@@ -84,7 +84,7 @@ def render_with_external_backend(command, brief, arrangement, midi_path, lyrics_
         "output": str(Path(output_path).resolve()),
         "midi": str(Path(midi_path).resolve()),
         "lyrics": str(Path(lyrics_path).resolve()),
-        "arrangement": str(Path(arrangement).resolve()),
+        "arrangement": str(Path(arrangement_path).resolve()),
     }
     used = set()
     rendered_arguments = []
