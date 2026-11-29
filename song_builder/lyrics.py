@@ -8,7 +8,6 @@ import unicodedata
 from collections import Counter
 
 LANGUAGE_MARKER = re.compile(r"^\{([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)\}$")
-SECTION_HEADER = re.compile(r"^\[[^\]]+\]$")
 DEVANAGARI = re.compile(r"[\u0900-\u097F]")
 WORD_SPLIT = re.compile(r"\s+")
 
