@@ -16,6 +16,7 @@ from .pronunciation import inspect_pronunciation_coverage
 from .prosody import analyze_prosody
 from .singer_profiles import inspect_singer_profiles, resolve_singer_profile
 from .singing_engines import singing_engine_report
+from .singing_runtime_audit import audit_singing_runtime
 from .soundfont_preflight import inspect_soundfont
 from .soundfont_test import run_soundfont_test
 from .track_mixing import mix_openutau_language_tracks
@@ -92,6 +93,7 @@ def main():
     profiles.add_argument("--profile", help="optional profile ID to resolve")
     profiles.add_argument("--check-voicebank-paths", action="store_true")
     engines = sub.add_parser("singing-engines")
+    sub.add_parser("singing-runtime-audit", help="read-only inventory of the current host for singing-engine feasibility")
     engines.add_argument("--brief", help="optional song brief for requested-language fit analysis")
     soundfont_check = sub.add_parser("soundfont-preflight")
     soundfont_check.add_argument("--soundfont", help="optional SF2 path; defaults to SONG_BUILDER_SOUNDFONT")
@@ -280,6 +282,8 @@ def main():
     elif args.command == "singing-engines":
         brief = load_brief(args.brief) if args.brief else None
         print(json.dumps(singing_engine_report(brief), indent=2, ensure_ascii=False))
+    elif args.command == "singing-runtime-audit":
+        print(json.dumps(audit_singing_runtime(), indent=2, ensure_ascii=False))
     elif args.command == "soundfont-preflight":
         print(json.dumps(inspect_soundfont(args.soundfont), indent=2, ensure_ascii=False))
     elif args.command == "soundfont-test":
