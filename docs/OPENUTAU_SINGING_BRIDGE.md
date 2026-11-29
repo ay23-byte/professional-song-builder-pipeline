@@ -80,3 +80,23 @@ The output status is openutau_project_exported_not_rendered. This milestone does
 a vocal WAV or complete a paired both master automatically. Automatic singing must not be
 claimed until a backend is validated with a real, licensed voicebank, supported language and
 actual generated audio.
+
+## Mixed Hindi-English-Hinglish tracks
+
+OpenUtau assigns one singer and one phonemizer to each track. To avoid sending Hindi, English, and Latin-script Hindi through one incompatible phonemizer, the exporter can split a code-switched lyric into separate language-specific tracks. Each note stays at its original melody position; only the track for that note's language receives it.
+
+For a brief containing `hi`, `en`, and `hi-Latn`, configure all three renderers explicitly:
+
+~~~bash
+song-builder export-openutau --brief examples/hindi_hinglish_vocal_brief.json --output output/multilingual.ustx \
+  --language-singer hi=YOUR_HINDI_SINGER_ID \
+  --language-phonemizer hi=YOUR_HINDI_PHONEMIZER \
+  --language-singer en=YOUR_ENGLISH_SINGER_ID \
+  --language-phonemizer en="English ARPAsing" \
+  --language-singer hi-Latn=YOUR_HINGLISH_SINGER_ID \
+  --language-phonemizer hi-Latn=YOUR_HINGLISH_PHONEMIZER
+~~~
+
+Repeat each option for every language tag actually used in the lyrics. The language keys must match the parsed tags exactly. For a single-language brief, the original `--singer-id` and `--phonemizer` options remain supported.
+
+This is a score-routing feature, not a Hindi voicebank. You must separately install compatible voicebanks and phonemizers, and each must contain the phoneme aliases used by its track. A Latin-script Hinglish track still needs a phonemizer that understands the Hindi pronunciation of those words; an English phonemizer is not automatically Hinglish-capable. The exporter does not translate words, generate phonemes, or render audio. Review the sparse language tracks and audition the resulting WAV in OpenUtau.
