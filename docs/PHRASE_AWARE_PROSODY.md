@@ -11,8 +11,7 @@ song-builder analyze-prosody --alignment output/song/lyric_alignment.json --outp
 ```
 
 The report identifies metrical positions (bar downbeat, quarter beat, half beat,
-offbeat), flags conservative possible English/Latin-Hindi first-syllable stress
-collisions on weak positions, and flags very short final notes at lyric-line
+offbeat), flags explicitly annotated stressed syllables that land on weak positions, and flags very short final notes at lyric-line
 boundaries.
 
 ## Important limitations
