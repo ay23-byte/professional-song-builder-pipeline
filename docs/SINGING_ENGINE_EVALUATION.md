@@ -31,7 +31,20 @@ Important detection limits:
 | OpenUtau + DiffSinger | Score-conditioned singing from a USTX project and compatible voicebank | Voicebank and phonemizer dependent | OpenUtau documents CPU rendering by default. Best local CPU path to test, but its documented workflow is desktop rendering. |
 | SoulX-Singer | Score/MIDI or melody-conditioned singing with prepared prompt audio and aligned metadata | Mandarin, English, Cantonese | Official example is CUDA-oriented; no verified Intel Iris Xe CPU path. |
 | VocalRender | Score-native lyrics/syllables, MIDI pitch/note values, tempo, and singing reference | Primarily Mandarin in released checkpoints | Full inference requires CUDA; checkpoints are about 9.5 GB each. |
-| YuE2 | Style/lyrics-to-complete-song generation | Language scope needs separate verification for this project's Hindi/Hinglish use | Current guide specifies a BF16-capable NVIDIA GPU with 24 GB VRAM and Python 3.12. It is not a drop-in vocal-stem renderer. |
+| YuE2 | Style/lyrics-to-complete-song generation | Hindi/Hinglish unverified | Current guide specifies a BF16-capable NVIDIA GPU with 24 GB VRAM and Python 3.12. It is not a drop-in vocal-stem renderer. |
+| TCSinger 2 | Multilingual score/style-conditioned singing | Exact checkpoint language coverage, especially Hindi/Hinglish, unverified | Requires a trained checkpoint plus VAE/encoders/vocoder; official quick start uses CUDA 12.1. Example items are limited to 20 seconds. |
+| YingMusic-Singer-Plus | Melody-guided lyric editing from an existing sung reference | Chinese and English | Promising English manual experiment, but needs clean reference singing and published environments target NVIDIA GPU. Public demo is not a guaranteed production API. |
+| TechSinger | Technique-controllable multilingual singing synthesis | Hindi/Hinglish unverified | Research code/checkpoints; quick start expects NVIDIA GPU, CUDA and cuDNN. |
+| FreeSVC | Singing voice conversion | Multilingual conversion research; Hindi quality unverified | Requires an already-sung source vocal; cannot synthesize from lyrics and MIDI alone. |
+| SoulX-Singer-SVC | Singing voice conversion | Language-agnostic conversion claim, not Hindi text-to-singing evidence | Requires an existing sung performance; cannot replace singing synthesis. |
+
+## Important distinction: synthesis versus conversion versus speech
+
+- **Singing synthesis** creates a sung performance from lyrics and score/melody. This is the missing core stage.
+- **Singing voice conversion (SVC)** changes the timbre of an already-sung vocal. FreeSVC and SoulX-Singer-SVC are in this category; they cannot create the first singing performance from text and MIDI.
+- **Speech TTS** speaks text. VoxCPM2 supports Hindi speech, but it is not a singing synthesizer and must not be substituted for the vocal stem.
+
+The YingMusic-Singer-Plus public demo can be used for a manual English experiment, but it requires an existing clean melody vocal reference and does not provide a guaranteed free production API. TCSinger 2 requires prepared trained model assets and its official quick start specifies CUDA 12.1. TechSinger also expects NVIDIA/CUDA hardware. None is a direct, verified fit for the current CPU-first workflow.
 
 ## Recommended route for CPU-first Windows
 
@@ -60,3 +73,7 @@ has been tested by this repository. No speech TTS or synthetic tone may be subst
 - [SoulX-Singer](https://github.com/Soul-AILab/SoulX-Singer)
 - [VocalRender](https://github.com/pymaster17/VocalRender)
 - [YuE2 generation guide](https://github.com/multimodal-art-projection/YuE/blob/main/docs/generation.md)
+- [TCSinger 2](https://github.com/AaronZ345/TCSinger2)
+- [YingMusic-Singer-Plus](https://github.com/ASLP-lab/YingMusic-Singer-Plus)
+- [TechSinger](https://github.com/gwx314/TechSinger)
+- [FreeSVC](https://github.com/freds0/free-svc)
