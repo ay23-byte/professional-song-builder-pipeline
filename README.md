@@ -31,8 +31,11 @@ song-builder align-lyrics --brief output/new-song/directed_brief.json --lyrics o
 ```
 
 This is a transparent heuristic mapping report, not a phonemizer or singing
-renderer. It does not yet optimize word stress, natural prosody, melisma or
-change the MIDI melody. See [Lyric-to-melody alignment](docs/LYRIC_MELODY_ALIGNMENT.md).
+renderer. It does not optimize word stress, natural prosody, melisma or change
+the MIDI melody. Vocal builds also create `prosody_report.json` with conservative
+stress-placement and phrase-ending diagnostics. These are review prompts, not
+automatic corrections. See [Lyric-to-melody alignment](docs/LYRIC_MELODY_ALIGNMENT.md)
+and [phrase-aware prosody diagnostics](docs/PHRASE_AWARE_PROSODY.md).
 
 ## Automatic AI music direction
 
