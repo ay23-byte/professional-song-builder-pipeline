@@ -246,7 +246,7 @@ def main() -> int:
     parser.add_argument("--output-dir")
     parser.add_argument("--run-id")
     parser.add_argument("--duration-seconds", type=int)
-    parser.add_argument("--max-wait-seconds", type=int, default=2700)
+    parser.add_argument("--max-wait-seconds", type=int, default=14400)
     parser.add_argument("--poll-seconds", type=int, default=30)
     args = parser.parse_args()
 
@@ -320,17 +320,36 @@ def main() -> int:
         print(f"Using Kaggle canonical kernel ID: {kernel_id}", flush=True)
 
         deadline = time.monotonic() + args.max_wait_seconds
+        last_status = "UNKNOWN"
         while time.monotonic() < deadline:
             status = run(["kaggle", "kernels", "status", kernel_id], check=False)
-            print(status.strip()[-2000:], flush=True)
-            upper = status.upper()
-            if "COMPLETE" in upper or "SUCCESS" in upper:
+            last_status = parse_kernel_status(status)
+            print(f"Kaggle kernel state: {last_status}", flush=True)
+            if last_status in {"COMPLETE", "SUCCESS"}:
                 break
-            if any(word in upper for word in ("ERROR", "FAILED", "CANCELLED")):
-                raise RuntimeError(f"Kaggle kernel did not complete successfully:\n{status}")
+            if last_status in {"ERROR", "FAILED", "CANCELLED", "CANCEL_ACKNOWLEDGED"}:
+                raise RuntimeError(
+                    f"Kaggle kernel ended in {last_status}; it did not produce a completed render.\n{status}"
+                )
+            if last_status == "QUEUED":
+                print(
+                    "Kaggle accepted the kernel but has not allocated a GPU yet; "
+                    "continuing to wait within the configured queue window.",
+                    flush=True,
+                )
             time.sleep(max(15, args.poll_seconds))
         else:
-            raise TimeoutError(f"Kaggle GPU render exceeded {args.max_wait_seconds} seconds.")
+            if last_status == "QUEUED":
+                raise TimeoutError(
+                    f"Kaggle kept the HeartMuLa kernel QUEUED for {args.max_wait_seconds} seconds "
+                    "without allocating a GPU. This is Kaggle GPU capacity/queue availability, "
+                    "not an authentication or lyrics error. The private kernel was submitted; "
+                    "check its Kaggle page before submitting another copy."
+                )
+            raise TimeoutError(
+                f"Kaggle GPU render exceeded {args.max_wait_seconds} seconds; "
+                f"last reported state was {last_status}."
+            )
 
         remote_output = work / "remote-output"
         remote_output.mkdir()
