@@ -202,7 +202,7 @@ jobs:
             echo "A singing renderer command is configured; invoking the renderer adapter."
             args+=(--singing-renderer "$SONG_BUILDER_SINGING_RENDERER")
           else
-            echo "No legacy renderer hook is configured; the HeartMuLa Kaggle GPU render runs after lyrics are prepared."
+            echo "No legacy renderer hook is configured; the HeartMuLa GPU provider stage runs after lyrics are prepared."
           fi
           song-builder "${args[@]}" | tee output/create-song-result.json
 
@@ -323,6 +323,7 @@ jobs:
             printf '%s\n' "- Provider selection: **$SONG_PROVIDER**"
             printf '%s\n' '- Requested singing engine: **HeartMuLa 3B** (vocal/both only)'
             printf '%s\n' "- Optional Kaggle GPU provider configured: **${{ steps.kaggle.outputs.available }}**"
+            printf '%s\n' "- Optional Lightning AI provider configured: **${{ steps.lightning.outputs.available }}**"
             printf '%s\n' ''
             printf '%s\n' 'The artifact contains only files actually produced by completed steps. A failed earlier step does not imply a song was generated.'
             printf '%s\n' 'For vocal/both requests, listen to heartmula_song.mp3 only if it is present; the render report does not certify singing quality or pronunciation.'
