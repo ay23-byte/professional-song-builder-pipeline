@@ -17,6 +17,7 @@ jobs:
           cache: pip
       - run: python -m pip install -e '.[dev]'
       - run: ruff check song_builder tests
+      - run: ruff check scripts/run_lightning_heartmula.py
       - run: pytest
       - run: song-builder build --brief examples/song_brief.json --output output/smoke
       - name: Capture singing runtime inventory
