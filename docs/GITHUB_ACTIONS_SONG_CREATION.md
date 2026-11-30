@@ -14,10 +14,10 @@ local model, or local command is required.
 
 Add at least one key in **Settings → Secrets and variables → Actions**:
 
-- `GEMINI_API_KEY`
-- `GROQ_API_KEY`
-- `KAGGLE_USERNAME`
-- `KAGGLE_KEY`
+- `GEMINI_API_KEY` or `GROQ_API_KEY` (at least one is required for AI research and lyrics).
+- `KAGGLE_USERNAME` plus either `KAGGLE_API_TOKEN` (recommended) or `KAGGLE_KEY` only when you want to use the optional Kaggle GPU provider for HeartMuLa singing.
+
+Kaggle credentials are **not required** to start the workflow or to build instrumental songs. If they are absent, the workflow still completes research, lyrics, and arrangement preparation; a vocal/both request then stops at the singing stage with a clear provider-unavailable error and preserves the generated files in the artifact.
 
 The workflow never prints secret values. `auto` prefers Gemini when its key is
 present, otherwise Groq. If the selected provider fails due to quota, model,
@@ -66,73 +66,30 @@ has to pass an actual GitHub Actions render test before it can be recommended.
 
 ## Important singing limitation
 
-This workflow runs on a clean GitHub-hosted Ubuntu runner. It does not have
-access to voicebanks or applications installed on your personal computer.
-There is currently no independently listening-verified Hindi/English/Hinglish
-singing renderer in this repository. The Kaggle HeartMuLa integration below is the
-first real lyrics-conditioned full-song backend, but language pronunciation remains unverified. The optional renderer secret only enables a
-compatible renderer if you supply one; it does not create or install that engine.
-Therefore:
+HeartMuLa 3B is the required actual singing engine for vocal/both songs. It is not bundled into the GitHub runner; the model and codec are fetched by the remote GPU runtime. The workflow never substitutes speech TTS, an instrumental preview, MIDI, or placeholder audio for a requested vocal performance.
 
-- **Instrumental:** produces a synthesized instrumental preview/package.
-- **Vocal or both:** generates AI lyrics and arrangement, then dispatches the
-  lyrics to HeartMuLa on Kaggle for a full-song MP3. The first GPU execution is
-  still required to validate the runtime and audio quality.
-- It never labels speech TTS, an unrendered OpenUtau score, or a placeholder as
-  actual singing.
+**Kaggle is an optional execution provider, not the singing engine.** It is currently the only integrated free GPU execution path for HeartMuLa in this repository. If Kaggle credentials are not configured, the workflow still performs AI research, music direction, lyric writing, and arrangement preparation. A vocal/both run then reports that no supported HeartMuLa GPU provider is available and uploads the intermediate files. Instrumental-only runs do not need Kaggle.
 
-The remote HeartMuLa render is now integrated for vocal/both requests. The first
-Kaggle run and language-specific listening checks are still required before the
-pipeline can claim production-ready Hindi, English, or Hinglish vocals. No local
-IDE step will be introduced as a workaround.
+When Kaggle is configured, the workflow:
+1. Checks Kaggle authentication after lyrics and arrangement preparation (not before AI generation).
+2. Submits a private HeartMuLa kernel.
+3. Waits up to **15 minutes** for Kaggle to allocate a GPU, rather than holding a GitHub runner for four hours in a queue.
+4. If a GPU is allocated, renders and validates the MP3 and downloads the render report.
+5. If Kaggle remains queued, fails with a capacity/queue diagnostic. It does not silently fall back to CPU or fake a vocal.
 
+Free GPU allocation is not guaranteed. Kaggle's own documentation notes that free GPU notebooks can be queued during busy periods: https://www.kaggle.com/docs/notebooks. The shorter queue deadline is intentional: a queued job is not a generated song.
 
-## Free remote GPU singing and full-song generation
+### Alternative free GPU providers
 
-Vocal and `both` runs now dispatch the generated lyrics and creative direction to a
-**private Kaggle GPU kernel** running the Apache-2.0 HeartMuLa 3B release. The
-kernel downloads the public HeartMuLa model and codec, uses FP16 with lazy loading
-on Kaggle's free dual-T4 GPU path, generates a lyrics-conditioned full-song MP3,
-and returns only the MP3 and a small render report to GitHub Actions. Model weights
-and temporary source files stay in Kaggle's temporary directory rather than the
-downloadable output bundle.
+No second provider is currently qualified for unattended HeartMuLa full-song generation. Hugging Face ZeroGPU is not treated as a drop-in replacement: its free tier has a five-minute daily GPU quota and requires a Gradio Space; Google Colab's free resources are not guaranteed and its free tier prioritizes interactive notebook use. See the provider documentation before relying on either service:
+- https://huggingface.co/docs/hub/main/spaces-zerogpu
+- https://research.google.com/colaboratory/faq.html
 
-Add these two repository Actions secrets before running a vocal song:
+The provider interface should only be expanded after a candidate can be triggered from GitHub Actions, run the HeartMuLa model within free limits, return the MP3 automatically, and pass the same audio validation. Until then, the pipeline reports provider unavailability honestly.
 
-1. Open Kaggle **Settings → API → Create New Token** and securely obtain the
-   Kaggle username and API key.
-2. In this repository open **Settings → Secrets and variables → Actions**.
-3. Create `KAGGLE_USERNAME` with the Kaggle username and `KAGGLE_KEY` with the
-   API key. Never paste the key into a workflow file, notebook, issue, or chat.
+### Audio and language-quality gate
 
-The workflow submits a private kernel, polls its run status, downloads
-`heartmula_song.mp3`, and includes it in `song-builder-output`. The GitHub runner
-does not silently fall back to CPU, speech TTS, MIDI, or placeholder audio if the
-Kaggle GPU job fails.
-
-**Free-tier caveats:** Kaggle controls free GPU quota and availability. GPU
-sessions can be queued during busy periods, and a successful dispatch is not a
-guarantee that a GPU will be allocated. The current bridge requests the
-`NvidiaTeslaT4` accelerator and uses FP16 plus lazy loading; if Kaggle changes
-the available accelerator identifiers or denies the account GPU quota, the
-workflow will fail visibly. This is not paid compute and no billing secret is
-used.
-
-**Language and audio-quality gate:** HeartMuLa is a multilingual lyrics-conditioned
-music-generation model, but its published language examples do not constitute
-proof of Hindi or Hinglish pronunciation quality. The workflow records
-`singing_content_verified: false` and
-`language_pronunciation_verified: false`. Listen to the generated audio and
-check lyric intelligibility, actual singing (not speech), Hindi phonemes,
-English pronunciation, Hindi-English code-switching, melody, timing, and
-instrument/vocal balance. Do not treat a successful MP3 download as proof that
-all languages passed. The generated MP3 is a full mix; this integration does not
-claim separate vocal and instrumental stems.
-
-The current HeartMuLa stage is the first real full-song rendering backend.
-Instrumental-only requests continue through the existing instrumental path.
-The first successful Kaggle run is still required to validate the model install,
-GPU memory behavior, and the audio result on your Kaggle account.
+The HeartMuLa render report records `singing_content_verified: false` and `language_pronunciation_verified: false`. A valid MP3 proves that audio was generated and decoded; it does not prove that the result contains intelligible singing or accurate Hindi/Hinglish pronunciation. Listen to the generated audio and check lyric intelligibility, actual singing (not speech), Hindi phonemes, English pronunciation, code-switching, melody, timing, and vocal/instrument balance. The current integration generates a full mix and does not claim separate vocal and instrumental stems.
 
 ## Artifact retention
 

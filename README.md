@@ -3,11 +3,11 @@
 An open-source, zero-paid-API-first pipeline for creating original songs and instrumentals.
 
 > Current status: full-length synthesized instrumental previews, editable MIDI arrangements,
-> song briefs, OpenUtau vocal-score export, vocal readiness diagnostics, real-vocal WAV stem
-> assembly, and a validated external singing-renderer adapter are implemented. No AI singing
-> model is bundled; a compatible renderer must be installed and configured separately. Optional
-> two-pass FFmpeg loudness mastering is available when FFmpeg is installed; it is not a substitute
-> for creative mastering or listening review.
+> AI-directed lyrics, and a remote HeartMuLa 3B full-song singing integration are implemented.
+> HeartMuLa is the required singing engine; Kaggle is only an optional free-GPU execution provider.
+> Kaggle GPU allocation is not guaranteed. If no supported GPU provider is available, vocal builds
+> preserve their lyrics and arrangements and report the blocked singing stage rather than fabricating
+> vocals. Optional two-pass FFmpeg loudness mastering is available when FFmpeg is installed.
 
 ## One-command song creation
 
@@ -36,9 +36,11 @@ steps on a GitHub-hosted runner. It uploads the generated files as the
 `song-builder-output` artifact for 14 days.
 
 Add `GEMINI_API_KEY` and/or `GROQ_API_KEY` in repository Actions secrets.
-Vocal/both builds can invoke an optional real renderer configured with the
-`SONG_BUILDER_SINGING_RENDERER` Actions secret; without a compatible renderer
-they stop at the singing boundary and never fabricate vocals. See
+For vocal/both songs, HeartMuLa 3B is the required actual singing engine and
+Kaggle is an optional free-GPU execution provider. Kaggle credentials are not
+needed for instrumental builds or to prepare lyrics and arrangements; without
+a supported GPU provider, the workflow clearly reports that singing could not
+run and never fabricates vocals. See
 [GitHub Actions song creation](docs/GITHUB_ACTIONS_SONG_CREATION.md).
 
 ## Quick start
