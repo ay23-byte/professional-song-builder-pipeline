@@ -99,11 +99,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes ffmpeg
 
-      - name: Install Song Builder and Kaggle CLI
+      - name: Install Song Builder and detect optional Kaggle provider
+        id: kaggle
         run: |
+          set -euo pipefail
           python -m pip install .
-          python -m pip install --upgrade kaggle six
-          kaggle --help >/dev/null
+          if [[ -n "${KAGGLE_USERNAME:-}" && ( -n "${KAGGLE_API_TOKEN:-}" || -n "${KAGGLE_KEY:-}" ) ]]; then
+            python -m pip install --upgrade kaggle six
+            kaggle --help >/dev/null
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "Optional Kaggle provider credentials are configured."
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Kaggle is not configured; instrumental builds remain available."
+          fi
 
       - name: Validate credentials and create song brief
         env:
@@ -165,10 +174,6 @@ jobs:
           print("Validated song brief. API keys are present; values are not printed.")
           PY
 
-      - name: Preflight Kaggle authentication before AI generation
-        if: ${{ inputs.song_type == 'vocal' || inputs.song_type == 'both' }}
-        run: python scripts/run_kaggle_heartmula.py --preflight-only
-
       - name: Research, direct, write, compose and prepare/render
         env:
           SONG_PROVIDER: ${{ inputs.provider }}
@@ -198,21 +203,30 @@ jobs:
           fi
           song-builder "${args[@]}" | tee output/create-song-result.json
 
-      - name: Generate full song with HeartMuLa on a free Kaggle GPU
+      - name: Preflight optional Kaggle GPU provider
+        if: ${{ (inputs.song_type == 'vocal' || inputs.song_type == 'both') && steps.kaggle.outputs.available == 'true' }}
+        run: python scripts/run_kaggle_heartmula.py --preflight-only
+
+      - name: Generate full song with HeartMuLa using optional Kaggle GPU
         timeout-minutes: 240
         if: ${{ inputs.song_type == 'vocal' || inputs.song_type == 'both' }}
         env:
           SONG_DURATION: ${{ inputs.duration_seconds }}
           GITHUB_RUN_ID: ${{ github.run_id }}
+          KAGGLE_AVAILABLE: ${{ steps.kaggle.outputs.available }}
         run: |
           set -euo pipefail
+          if [[ "$KAGGLE_AVAILABLE" != "true" ]]; then
+            echo "::error::No supported HeartMuLa GPU provider is configured. Kaggle is optional; add KAGGLE_USERNAME and KAGGLE_API_TOKEN (or KAGGLE_KEY) to use its free GPU when available. The lyrics and arrangement have been preserved in the artifact. No TTS or instrumental substitute will be presented as singing."
+            exit 1
+          fi
           python scripts/run_kaggle_heartmula.py \
             --brief output/song/directed_brief.json \
             --lyrics output/song/lyrics.txt \
             --output-dir output/song \
             --run-id "$GITHUB_RUN_ID" \
             --duration-seconds "$SONG_DURATION" \
-            --max-wait-seconds 14400 \
+            --max-wait-seconds 900 \
             --poll-seconds 30
 
       - name: Validate generated vocal audio
@@ -264,7 +278,8 @@ jobs:
             printf '%s\n' "- Type: **$SONG_TYPE**"
             printf '%s\n' "- Languages: $SONG_LANGUAGES"
             printf '%s\n' "- Provider selection: **$SONG_PROVIDER**"
-            printf '%s\n' '- Requested singing engine: **HeartMuLa 3B on Kaggle GPU** (vocal/both only)'
+            printf '%s\n' '- Requested singing engine: **HeartMuLa 3B** (vocal/both only)'
+            printf '%s\n' "- Optional Kaggle GPU provider configured: **${{ steps.kaggle.outputs.available }}**"
             printf '%s\n' ''
             printf '%s\n' 'The artifact contains only files actually produced by completed steps. A failed earlier step does not imply a song was generated.'
             printf '%s\n' 'For vocal/both requests, listen to heartmula_song.mp3 only if it is present; the render report does not certify singing quality or pronunciation.'
