@@ -15,9 +15,10 @@ local model, or local command is required.
 Add at least one key in **Settings → Secrets and variables → Actions**:
 
 - `GEMINI_API_KEY` or `GROQ_API_KEY` (at least one is required for AI research and lyrics).
-- `KAGGLE_USERNAME` plus either `KAGGLE_API_TOKEN` (recommended) or `KAGGLE_KEY` only when you want to use the optional Kaggle GPU provider for HeartMuLa singing.
+- `KAGGLE_USERNAME` plus either `KAGGLE_API_TOKEN` (recommended) or `KAGGLE_KEY` only when you want to use the optional Kaggle GPU provider.
+- `LIGHTNING_API_KEY`, `LIGHTNING_USER_ID`, and `LIGHTNING_TEAMSPACE` only when you want to enable the optional Lightning AI T4 fallback. Set `LIGHTNING_TEAMSPACE` to the exact `owner/teamspace` slug from your Lightning dashboard.
 
-Kaggle credentials are **not required** to start the workflow or to build instrumental songs. If they are absent, the workflow still completes research, lyrics, and arrangement preparation; a vocal/both request then stops at the singing stage with a clear provider-unavailable error and preserves the generated files in the artifact.
+Kaggle and Lightning credentials are **not required** to start the workflow or to build instrumental songs. For vocal/both requests, the workflow tries configured Kaggle first (15-minute queue limit), then Lightning AI if Kaggle is unavailable or fails. If neither provider is configured or can allocate a GPU, the workflow reports the blocked singing stage and preserves the generated files in the artifact.
 
 The workflow never prints secret values. `auto` prefers Gemini when its key is
 present, otherwise Groq. If the selected provider fails due to quota, model,
@@ -68,24 +69,39 @@ has to pass an actual GitHub Actions render test before it can be recommended.
 
 HeartMuLa 3B is the required actual singing engine for vocal/both songs. It is not bundled into the GitHub runner; the model and codec are fetched by the remote GPU runtime. The workflow never substitutes speech TTS, an instrumental preview, MIDI, or placeholder audio for a requested vocal performance.
 
-**Kaggle is an optional execution provider, not the singing engine.** It is currently the only integrated free GPU execution path for HeartMuLa in this repository. If Kaggle credentials are not configured, the workflow still performs AI research, music direction, lyric writing, and arrangement preparation. A vocal/both run then reports that no supported HeartMuLa GPU provider is available and uploads the intermediate files. Instrumental-only runs do not need Kaggle.
+**Kaggle and Lightning AI are optional execution providers, not singing engines.** HeartMuLa 3B remains the required actual singing engine. Instrumental-only runs do not need either provider.
 
-When Kaggle is configured, the workflow:
-1. Checks Kaggle authentication after lyrics and arrangement preparation (not before AI generation).
-2. Submits a private HeartMuLa kernel.
-3. Waits up to **15 minutes** for Kaggle to allocate a GPU, rather than holding a GitHub runner for four hours in a queue.
-4. If a GPU is allocated, renders and validates the MP3 and downloads the render report.
-5. If Kaggle remains queued, fails with a capacity/queue diagnostic. It does not silently fall back to CPU or fake a vocal.
+The workflow attempts providers in this order:
 
-Free GPU allocation is not guaranteed. Kaggle's own documentation notes that free GPU notebooks can be queued during busy periods: https://www.kaggle.com/docs/notebooks. The shorter queue deadline is intentional: a queued job is not a generated song.
+1. **Kaggle** when Kaggle credentials are configured. It checks authentication, submits a private HeartMuLa kernel, and waits up to **15 minutes** for GPU allocation. If the queue stays busy or the render fails, it moves to Lightning.
+2. **Lightning AI T4 Studio** when its three Actions secrets are configured. It starts a T4 Studio through the official Lightning SDK, uploads the same HeartMuLa render script, runs the generation, downloads the MP3 and render report, and stops the Studio in a `finally` cleanup path.
+3. If neither provider is configured or succeeds, the vocal stage fails visibly. The workflow never substitutes speech TTS, an instrumental preview, MIDI, or placeholder audio for singing.
 
-### Alternative free GPU providers
+### Lightning AI free-credit setup
 
-No second provider is currently qualified for unattended HeartMuLa full-song generation. Hugging Face ZeroGPU is not treated as a drop-in replacement: its free tier has a five-minute daily GPU quota and requires a Gradio Space; Google Colab's free resources are not guaranteed and its free tier prioritizes interactive notebook use. See the provider documentation before relying on either service:
-- https://huggingface.co/docs/hub/main/spaces-zerogpu
-- https://research.google.com/colaboratory/faq.html
+Lightning AI documents a free account with no card required, phone verification, and **5 starter credits**; its documentation says adding a card unlocks 25 additional credits. GPU usage consumes credits, and availability depends on account and region. These starter credits are not a guaranteed recurring free GPU allowance. Do not add a payment card or purchase credits if you want to keep this pipeline at zero spend. When the free credits are exhausted, Lightning may reject the GPU request; the workflow then fails clearly rather than switching to paid compute.
 
-The provider interface should only be expanded after a candidate can be triggered from GitHub Actions, run the HeartMuLa model within free limits, return the MP3 automatically, and pass the same audio validation. Until then, the pipeline reports provider unavailability honestly.
+One-time setup:
+1. Create a free account at https://lightning.ai and complete the platform's required phone verification if offered for your region.
+2. In Lightning, open **Global settings → Keys** and create an API key.
+3. Copy your Lightning user ID and API key. Do not paste either into chat or a workflow file.
+4. Identify your personal Teamspace slug in the dashboard. It must be in `owner/teamspace` format.
+5. In GitHub, open **Settings → Secrets and variables → Actions** and add:
+   - `LIGHTNING_API_KEY`
+   - `LIGHTNING_USER_ID`
+   - `LIGHTNING_TEAMSPACE`
+6. Keep billing disabled / do not add a payment card or buy credits if you require a strict zero-spend setup.
+
+The provider requests one T4 GPU, caps the Studio runtime at 90 minutes, and stops the Studio after the render to release the machine. The first full render is still a qualification test: GPU capacity, free-credit balance, package compatibility, VRAM, and audio output must all pass. A configured API key does not guarantee that the account has remaining free credits or that a T4 is available.
+
+Official Lightning documentation:
+- Free account, authentication and credits: https://api.lightning.ai/docs/platform/overview/getting-started/
+- SDK Studio lifecycle and file transfer: https://lightning.ai/docs/sdk/stable/api/studio
+- T4 machine selector: https://lightning.ai/docs/sdk/stable/api/machine
+
+### Other free-provider limits
+
+Hugging Face ZeroGPU currently documents five GPU minutes per day for free personal accounts and requires Gradio Spaces; that is not treated as enough for full-song HeartMuLa generation. Google Colab's free resources are not guaranteed and the free tier is primarily interactive. Modal's GPU documentation requires a valid payment method on file, so it is excluded from the zero-card path. No provider is advertised as an unlimited, guaranteed free GPU.
 
 ### Audio and language-quality gate
 
