@@ -233,7 +233,7 @@ jobs:
 
       - name: Detect optional Lightning AI free-credit provider
         id: lightning
-        if: ${{ inputs.song_type == 'vocal' || inputs.song_type == 'both' }}
+        if: ${{ (inputs.song_type == 'vocal' || inputs.song_type == 'both') && steps.kaggle_render.outcome != 'success' }}
         run: |
           set -euo pipefail
           if [[ -n "$LIGHTNING_API_KEY" && -n "$LIGHTNING_USER_ID" && -n "$LIGHTNING_TEAMSPACE" ]]; then
@@ -269,7 +269,7 @@ jobs:
       - name: Stop because no free GPU provider is configured
         if: ${{ (inputs.song_type == 'vocal' || inputs.song_type == 'both') && steps.kaggle_render.outcome != 'success' && steps.lightning.outputs.available != 'true' }}
         run: |
-          echo "::error::No supported HeartMuLa GPU provider is configured or available. Add Kaggle credentials or configure Lightning AI free-credit access (LIGHTNING_API_KEY, LIGHTNING_USER_ID, LIGHTNING_TEAMSPACE). The lyrics and arrangement remain in the artifact. No TTS or instrumental substitute will be presented as singing." 
+          echo "::error::No supported HeartMuLa GPU provider is configured or available. Add Kaggle credentials or configure Lightning AI free-credit access (LIGHTNING_API_KEY, LIGHTNING_USER_ID, LIGHTNING_TEAMSPACE). The lyrics and arrangement remain in the artifact. No TTS or instrumental substitute will be presented as singing."
           exit 1
 
       - name: Validate generated vocal audio
