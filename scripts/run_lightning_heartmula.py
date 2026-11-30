@@ -47,7 +47,7 @@ def validate_lightning_credentials() -> tuple[str, str]:
             + ", ".join(missing)
             + ". LIGHTNING_TEAMSPACE must be the owner/teamspace slug shown in Lightning."
         )
-    if not re.fullmatch(r"[^/\\s]+/[^/\\s]+", teamspace):
+    if not re.fullmatch(r"[^/\s]+/[^/\s]+", teamspace):
         raise RuntimeError(
             "LIGHTNING_TEAMSPACE must use the owner/teamspace format, not a display name."
         )
@@ -121,8 +121,8 @@ def render_with_lightning(
             "account credits; GPU allocation is not guaranteed.",
             flush=True,
         )
-        studio.start(machine=Machine.T4, max_runtime=5400)
         started = True
+        studio.start(machine=Machine.T4, max_runtime=5400)
         studio.upload_file(str(remote_script), remote_path="lightning_heartmula_run.py")
         print("Uploaded HeartMuLa render script to Lightning Studio.", flush=True)
         result = studio.run("python lightning_heartmula_run.py")
