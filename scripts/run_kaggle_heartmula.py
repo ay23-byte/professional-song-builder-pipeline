@@ -58,7 +58,7 @@ run([sys.executable, "-m", "pip", "install", "--upgrade", "soundfile", "imageio-
 generation_source = Path("/kaggle/temp/heartlib/src/heartlib/pipelines/music_generation.py")
 source_text = generation_source.read_text(encoding="utf-8")
 old_save = "        torchaudio.save(save_path, wav.to(torch.float32).cpu(), 48000)"
-new_save = "\\n".join([
+new_save = "\n".join([
     "        import soundfile as sf",
     "        waveform = wav.to(torch.float32).detach().cpu().numpy()",
     "        if waveform.ndim == 3 and waveform.shape[0] == 1:",
