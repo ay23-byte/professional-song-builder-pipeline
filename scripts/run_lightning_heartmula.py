@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Render HeartMuLa on an optional Lightning AI T4 Studio.
 
 Lightning is a secondary execution provider. It uses the same upstream HeartMuLa
@@ -183,7 +182,7 @@ def render_with_lightning(
             try:
                 studio.stop()
                 print("Lightning Studio stopped to release the GPU.", flush=True)
-            except Exception as stop_error:
+            except Exception as stop_error:  # noqa: BLE001
                 print(
                     f"::warning::Could not confirm Lightning Studio shutdown: {stop_error}",
                     flush=True,
@@ -208,7 +207,7 @@ def main() -> int:
             run_id=args.run_id,
             duration_seconds=args.duration_seconds,
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         print(f"::error::Lightning HeartMuLa provider failed: {exc}", flush=True)
         return 1
     return 0
