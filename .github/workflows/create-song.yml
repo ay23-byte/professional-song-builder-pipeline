@@ -83,6 +83,9 @@ jobs:
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
       KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+      LIGHTNING_API_KEY: ${{ secrets.LIGHTNING_API_KEY }}
+      LIGHTNING_USER_ID: ${{ secrets.LIGHTNING_USER_ID }}
+      LIGHTNING_TEAMSPACE: ${{ secrets.LIGHTNING_TEAMSPACE }}
       PYTHONUNBUFFERED: "1"
     steps:
       - name: Check out repository
@@ -204,22 +207,21 @@ jobs:
           song-builder "${args[@]}" | tee output/create-song-result.json
 
       - name: Preflight optional Kaggle GPU provider
+        id: kaggle_preflight
         if: ${{ (inputs.song_type == 'vocal' || inputs.song_type == 'both') && steps.kaggle.outputs.available == 'true' }}
+        continue-on-error: true
         run: python scripts/run_kaggle_heartmula.py --preflight-only
 
       - name: Generate full song with HeartMuLa using optional Kaggle GPU
-        timeout-minutes: 240
-        if: ${{ inputs.song_type == 'vocal' || inputs.song_type == 'both' }}
+        id: kaggle_render
+        timeout-minutes: 25
+        if: ${{ (inputs.song_type == 'vocal' || inputs.song_type == 'both') && steps.kaggle.outputs.available == 'true' && steps.kaggle_preflight.outcome == 'success' }}
+        continue-on-error: true
         env:
           SONG_DURATION: ${{ inputs.duration_seconds }}
           GITHUB_RUN_ID: ${{ github.run_id }}
-          KAGGLE_AVAILABLE: ${{ steps.kaggle.outputs.available }}
         run: |
           set -euo pipefail
-          if [[ "$KAGGLE_AVAILABLE" != "true" ]]; then
-            echo "::error::No supported HeartMuLa GPU provider is configured. Kaggle is optional; add KAGGLE_USERNAME and KAGGLE_API_TOKEN (or KAGGLE_KEY) to use its free GPU when available. The lyrics and arrangement have been preserved in the artifact. No TTS or instrumental substitute will be presented as singing."
-            exit 1
-          fi
           python scripts/run_kaggle_heartmula.py \
             --brief output/song/directed_brief.json \
             --lyrics output/song/lyrics.txt \
@@ -228,6 +230,47 @@ jobs:
             --duration-seconds "$SONG_DURATION" \
             --max-wait-seconds 900 \
             --poll-seconds 30
+
+      - name: Detect optional Lightning AI free-credit provider
+        id: lightning
+        if: ${{ inputs.song_type == 'vocal' || inputs.song_type == 'both' }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$LIGHTNING_API_KEY" && -n "$LIGHTNING_USER_ID" && -n "$LIGHTNING_TEAMSPACE" ]]; then
+            python -m pip install --upgrade lightning-sdk
+            python - <<'PY'
+            from lightning_sdk import Machine, Studio
+            assert Machine.T4.name == "T4"
+            print("Lightning SDK and T4 machine selector are available.")
+            PY
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "Optional Lightning AI provider credentials are configured."
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Lightning AI is not configured; no account credentials were supplied."
+          fi
+
+      - name: Generate full song with HeartMuLa using Lightning AI T4
+        id: lightning_render
+        timeout-minutes: 100
+        if: ${{ (inputs.song_type == 'vocal' || inputs.song_type == 'both') && steps.kaggle_render.outcome != 'success' && steps.lightning.outputs.available == 'true' }}
+        run: |
+          set -euo pipefail
+          python scripts/run_lightning_heartmula.py \
+            --brief output/song/directed_brief.json \
+            --lyrics output/song/lyrics.txt \
+            --output-dir output/song \
+            --run-id "$GITHUB_RUN_ID" \
+            --duration-seconds "$SONG_DURATION"
+        env:
+          SONG_DURATION: ${{ inputs.duration_seconds }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+
+      - name: Stop because no free GPU provider is configured
+        if: ${{ (inputs.song_type == 'vocal' || inputs.song_type == 'both') && steps.kaggle_render.outcome != 'success' && steps.lightning.outputs.available != 'true' }}
+        run: |
+          echo "::error::No supported HeartMuLa GPU provider is configured or available. Add Kaggle credentials or configure Lightning AI free-credit access (LIGHTNING_API_KEY, LIGHTNING_USER_ID, LIGHTNING_TEAMSPACE). The lyrics and arrangement remain in the artifact. No TTS or instrumental substitute will be presented as singing." 
+          exit 1
 
       - name: Validate generated vocal audio
         if: ${{ inputs.song_type == 'vocal' || inputs.song_type == 'both' }}
