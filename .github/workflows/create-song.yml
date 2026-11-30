@@ -75,7 +75,7 @@ concurrency:
 jobs:
   create-song:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 300
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -199,7 +199,7 @@ jobs:
           song-builder "${args[@]}" | tee output/create-song-result.json
 
       - name: Generate full song with HeartMuLa on a free Kaggle GPU
-        timeout-minutes: 50
+        timeout-minutes: 240
         if: ${{ inputs.song_type == 'vocal' || inputs.song_type == 'both' }}
         env:
           SONG_DURATION: ${{ inputs.duration_seconds }}
@@ -212,7 +212,7 @@ jobs:
             --output-dir output/song \
             --run-id "$GITHUB_RUN_ID" \
             --duration-seconds "$SONG_DURATION" \
-            --max-wait-seconds 2700 \
+            --max-wait-seconds 14400 \
             --poll-seconds 30
 
       - name: Validate generated vocal audio
