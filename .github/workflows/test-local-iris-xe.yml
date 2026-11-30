@@ -1,0 +1,168 @@
+name: Test Local Iris Xe HeartMuLa Capability
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-iris-xe-heartmula-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  inspect-local-machine:
+    # Deliberately targets the user's own Windows self-hosted PC.
+    runs-on: [self-hosted, Windows, X64, EngineeringPhysics-IrisXe]
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Inspect local hardware and installed runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path output | Out-Null
+
+          Write-Host "=== Windows GPU inventory ==="
+          Get-CimInstance Win32_VideoController |
+            Select-Object Name, AdapterRAM, DriverVersion, VideoProcessor |
+            ConvertTo-Json -Depth 4 |
+            Set-Content -Encoding utf8 output/gpu-inventory.json
+
+          Write-Host "=== Python and FFmpeg ==="
+          python --version
+          if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
+            ffmpeg -version | Select-Object -First 1
+          } else {
+            Write-Host "FFmpeg: not installed"
+          }
+
+          @'
+          import ctypes
+          import importlib.util
+          import json
+          import os
+          import platform
+          import shutil
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          class MEMORYSTATUSEX(ctypes.Structure):
+              _fields_ = [
+                  ("dwLength", ctypes.c_ulong),
+                  ("dwMemoryLoad", ctypes.c_ulong),
+                  ("ullTotalPhys", ctypes.c_ulonglong),
+                  ("ullAvailPhys", ctypes.c_ulonglong),
+                  ("ullTotalPageFile", ctypes.c_ulonglong),
+                  ("ullAvailPageFile", ctypes.c_ulonglong),
+                  ("ullTotalVirtual", ctypes.c_ulonglong),
+                  ("ullAvailVirtual", ctypes.c_ulonglong),
+                  ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+              ]
+
+          memory = MEMORYSTATUSEX()
+          memory.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+          ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(memory))
+          free = shutil.disk_usage(Path.cwd())
+
+          modules = {}
+          for name in ("torch", "torchaudio", "transformers", "accelerate", "soundfile", "numpy"):
+              modules[name] = importlib.util.find_spec(name) is not None
+
+          torch_info = {"installed": modules["torch"]}
+          if modules["torch"]:
+              try:
+                  import torch
+                  torch_info.update({
+                      "version": torch.__version__,
+                      "cuda_available": torch.cuda.is_available(),
+                      "cuda_version": torch.version.cuda,
+                      "device_count": torch.cuda.device_count(),
+                      "devices": [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())],
+                  })
+              except Exception as exc:
+                  torch_info["probe_error"] = repr(exc)
+
+          nvidia_smi = shutil.which("nvidia-smi")
+          report = {
+              "machine": platform.node(),
+              "os": platform.platform(),
+              "python": sys.version,
+              "processor": platform.processor(),
+              "logical_cpu_count": os.cpu_count(),
+              "ram_total_gib": round(memory.ullTotalPhys / 1024**3, 2),
+              "ram_available_gib": round(memory.ullAvailPhys / 1024**3, 2),
+              "disk_free_gib": round(free.free / 1024**3, 2),
+              "modules": modules,
+              "torch": torch_info,
+              "ffmpeg": shutil.which("ffmpeg"),
+              "nvidia_smi": nvidia_smi,
+              "nvidia_smi_output": None,
+              "assessment": {},
+          }
+          if nvidia_smi:
+              try:
+                  result = subprocess.run(
+                      [nvidia_smi, "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader"],
+                      capture_output=True, text=True, timeout=10, check=False,
+                  )
+                  report["nvidia_smi_output"] = result.stdout.strip() or result.stderr.strip()
+              except Exception as exc:
+                  report["nvidia_smi_output"] = repr(exc)
+
+          # This is a hardware/runtime diagnostic only. It intentionally does not
+          # download model weights or launch a long CPU inference on the user's PC.
+          report["assessment"] = {
+              "nvidia_cuda_gpu_detected": bool(torch_info.get("cuda_available")),
+              "cpu_only_if_no_cuda": not bool(torch_info.get("cuda_available")),
+              "heartmula_full_render_attempted": False,
+              "reason": "First establish RAM, GPU, runtime and disk headroom before attempting a multi-GB model download or long CPU render.",
+          }
+          Path("output/local-machine-capability.json").write_text(
+              json.dumps(report, indent=2), encoding="utf-8"
+          )
+          print(json.dumps(report, indent=2))
+          '@ | Set-Content -Encoding utf8 output/inspect_machine.py
+          python output/inspect_machine.py
+
+      - name: Publish diagnostic summary
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path output/local-machine-capability.json) {
+            $r = Get-Content output/local-machine-capability.json -Raw | ConvertFrom-Json
+            @"
+          ## Local Windows / Intel Iris Xe capability test
+
+          - Machine: **$($r.machine)**
+          - CPU: **$($r.processor)**
+          - Logical CPUs: **$($r.logical_cpu_count)**
+          - RAM: **$($r.ram_total_gib) GiB total / $($r.ram_available_gib) GiB available**
+          - Free disk: **$($r.disk_free_gib) GiB**
+          - PyTorch: **$($r.torch.installed)**
+          - CUDA available to PyTorch: **$($r.torch.cuda_available)**
+          - FFmpeg: **$($r.ffmpeg)**
+          - Full HeartMuLa render attempted: **No**
+
+          This is a safe hardware/runtime diagnostic. It does not download model weights, consume GPU quota, or claim that an Intel integrated GPU can run HeartMuLa.
+          "@ | Add-Content $env:GITHUB_STEP_SUMMARY
+          } else {
+            "Diagnostic report was not produced. Check runner/step logs." | Add-Content $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Upload machine diagnostic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-iris-xe-heartmula-diagnostic
+          path: output/
+          if-no-files-found: warn
+          retention-days: 14
