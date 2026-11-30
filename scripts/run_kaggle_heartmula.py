@@ -51,6 +51,27 @@ torch.cuda.synchronize()
 run([sys.executable, "-m", "pip", "install", "--upgrade", "huggingface_hub"])
 run(["git", "clone", "--depth", "1", "https://github.com/HeartMuLa/heartlib.git", "/kaggle/temp/heartlib"])
 run([sys.executable, "-m", "pip", "install", "-e", "/kaggle/temp/heartlib"])
+# Avoid torchaudio.save(): recent torchaudio delegates to TorchCodec, whose
+# native libraries may not match Kaggle's PyTorch/FFmpeg image. Export the
+# generated tensor with SoundFile, then encode MP3 with a bundled FFmpeg.
+run([sys.executable, "-m", "pip", "install", "--upgrade", "soundfile", "imageio-ffmpeg"])
+generation_source = Path("/kaggle/temp/heartlib/src/heartlib/pipelines/music_generation.py")
+source_text = generation_source.read_text(encoding="utf-8")
+old_save = "            torchaudio.save(save_path, wav.to(torch.float32).cpu(), 48000)"
+new_save = """            import soundfile as sf
+            waveform = wav.to(torch.float32).detach().cpu().numpy()
+            if waveform.ndim == 3 and waveform.shape[0] == 1:
+                waveform = waveform[0]
+            if waveform.ndim == 2:
+                waveform = waveform.T
+            sf.write("/kaggle/working/heartmula_song_raw.wav", waveform, 48000, subtype="PCM_16")"""
+if source_text.count(old_save) != 1:
+    raise RuntimeError(
+        "HeartMuLa audio-export patch did not match exactly one upstream save call; "
+        "refusing to run with an unpatched TorchCodec export."
+    )
+generation_source.write_text(source_text.replace(old_save, new_save, 1), encoding="utf-8")
+print("Patched HeartMuLa audio export: SoundFile WAV -> bundled FFmpeg MP3.", flush=True)
 
 # The 3B model and codec are Apache-2.0 releases. Download into the notebook's
 # working directory so Kaggle includes only the final audio/report as outputs.
@@ -75,9 +96,18 @@ run([
     "--lazy_load=true",
 ])
 
+raw_audio = Path("/kaggle/working/heartmula_song_raw.wav")
 audio = Path("/kaggle/working/heartmula_song.mp3")
+if not raw_audio.is_file() or raw_audio.stat().st_size < 10_000:
+    raise RuntimeError("HeartMuLa did not produce a non-trivial WAV waveform.")
+import imageio_ffmpeg
+ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+run([ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", str(raw_audio),
+     "-vn", "-codec:a", "libmp3lame", "-q:a", "2", str(audio)])
 if not audio.is_file() or audio.stat().st_size < 10_000:
-    raise RuntimeError("HeartMuLa did not produce a non-trivial MP3 output.")
+    raise RuntimeError("FFmpeg did not produce a non-trivial MP3 output.")
+# Decode the finished MP3 once to prove the deliverable is readable.
+run([ffmpeg, "-v", "error", "-i", str(audio), "-f", "null", "-"])
 report = {
     "engine": "HeartMuLa-oss-3B-happy-new-year",
     "model_license": "Apache-2.0",
