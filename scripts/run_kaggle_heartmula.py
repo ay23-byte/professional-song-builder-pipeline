@@ -58,13 +58,15 @@ run([sys.executable, "-m", "pip", "install", "--upgrade", "soundfile", "imageio-
 generation_source = Path("/kaggle/temp/heartlib/src/heartlib/pipelines/music_generation.py")
 source_text = generation_source.read_text(encoding="utf-8")
 old_save = "        torchaudio.save(save_path, wav.to(torch.float32).cpu(), 48000)"
-new_save = """        import soundfile as sf
-        waveform = wav.to(torch.float32).detach().cpu().numpy()
-        if waveform.ndim == 3 and waveform.shape[0] == 1:
-            waveform = waveform[0]
-        if waveform.ndim == 2:
-            waveform = waveform.T
-        sf.write("/kaggle/working/heartmula_song_raw.wav", waveform, 48000, subtype="PCM_16")"
+new_save = "\\n".join([
+    "        import soundfile as sf",
+    "        waveform = wav.to(torch.float32).detach().cpu().numpy()",
+    "        if waveform.ndim == 3 and waveform.shape[0] == 1:",
+    "            waveform = waveform[0]",
+    "        if waveform.ndim == 2:",
+    "            waveform = waveform.T",
+    "        sf.write(\"/kaggle/working/heartmula_song_raw.wav\", waveform, 48000, subtype=\"PCM_16\")",
+])
 if source_text.count(old_save) != 1:
     raise RuntimeError(
         "HeartMuLa audio-export patch did not match exactly one upstream save call; "
