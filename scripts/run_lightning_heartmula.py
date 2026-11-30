@@ -47,7 +47,7 @@ def validate_lightning_credentials() -> tuple[str, str]:
             + ", ".join(missing)
             + ". LIGHTNING_TEAMSPACE must be the owner/teamspace slug shown in Lightning."
         )
-    if "/" not in teamspace or any(part.strip() != part or not part for part in teamspace.split("/", 1)):
+    if not re.fullmatch(r"[^/\\s]+/[^/\\s]+", teamspace):
         raise RuntimeError(
             "LIGHTNING_TEAMSPACE must use the owner/teamspace format, not a display name."
         )
