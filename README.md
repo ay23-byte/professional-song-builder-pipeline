@@ -4,10 +4,11 @@ An open-source, zero-paid-API-first pipeline for creating original songs and ins
 
 > Current status: full-length synthesized instrumental previews, editable MIDI arrangements,
 > AI-directed lyrics, and a remote HeartMuLa 3B full-song singing integration are implemented.
-> HeartMuLa is the required singing engine; Kaggle is only an optional free-GPU execution provider.
-> Kaggle GPU allocation is not guaranteed. If no supported GPU provider is available, vocal builds
-> preserve their lyrics and arrangements and report the blocked singing stage rather than fabricating
-> vocals. Optional two-pass FFmpeg loudness mastering is available when FFmpeg is installed.
+> HeartMuLa is the required singing engine; Kaggle and Lightning AI are optional GPU execution providers.
+> Kaggle queue capacity and Lightning free-credit balances/GPU availability are not guaranteed. If no
+> supported GPU provider is available, vocal builds preserve lyrics and arrangements and report the
+> blocked singing stage rather than fabricating vocals. Optional two-pass FFmpeg loudness mastering
+> is available when FFmpeg is installed.
 
 ## One-command song creation
 
@@ -37,9 +38,11 @@ steps on a GitHub-hosted runner. It uploads the generated files as the
 
 Add `GEMINI_API_KEY` and/or `GROQ_API_KEY` in repository Actions secrets.
 For vocal/both songs, HeartMuLa 3B is the required actual singing engine and
-Kaggle is an optional free-GPU execution provider. Kaggle credentials are not
-needed for instrumental builds or to prepare lyrics and arrangements; without
-a supported GPU provider, the workflow clearly reports that singing could not
+Kaggle and Lightning AI are optional GPU execution providers. Kaggle credentials
+are not needed for instrumental builds or to prepare lyrics and arrangements.
+Lightning can use its no-card starter credits after account setup, but those
+credits are limited and not a recurring guaranteed GPU allowance. Without a
+supported GPU provider, the workflow clearly reports that singing could not
 run and never fabricates vocals. See
 [GitHub Actions song creation](docs/GITHUB_ACTIONS_SONG_CREATION.md).
 
