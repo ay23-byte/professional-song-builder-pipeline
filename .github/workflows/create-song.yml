@@ -226,7 +226,8 @@ jobs:
             --output-dir output/song \
             --run-id "$GITHUB_RUN_ID" \
             --duration-seconds "$SONG_DURATION" \
-            --max-wait-seconds 900 \
+            --queue-wait-seconds 900 \
+            --max-wait-seconds 7200 \
             --poll-seconds 30
 
       - name: Validate generated vocal audio

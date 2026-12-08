@@ -73,7 +73,7 @@ HeartMuLa 3B is the required actual singing engine for vocal/both songs. It is n
 When Kaggle is configured, the workflow:
 1. Checks Kaggle authentication after lyrics and arrangement preparation (not before AI generation).
 2. Submits a private HeartMuLa kernel.
-3. Waits up to **15 minutes** for Kaggle to allocate a GPU, rather than holding a GitHub runner for four hours in a queue.
+3. Checks the initial GPU queue for up to **15 minutes**. Once Kaggle reports the kernel running, polling can continue for up to **2 hours total** from submission. The remote kernel also receives a two-hour execution limit.
 4. If a GPU is allocated, renders and validates the MP3 and downloads the render report.
 5. If Kaggle remains queued, fails with a capacity/queue diagnostic. It does not silently fall back to CPU or fake a vocal.
 
